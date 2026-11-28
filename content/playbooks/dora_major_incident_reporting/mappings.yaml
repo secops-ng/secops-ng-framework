@@ -12,7 +12,7 @@
 # to the competent authority: initial 4h / 24h, intermediate 72h,
 # final one-month) anchored on the Art. 18 classification decision
 # (Commission Delegated Regulation (EU) 2024/1772) and the ITS
-# content shape (Commission Implementing Regulation (EU) 2024/2956).
+# content shape (Commission Implementing Regulation (EU) 2025/302).
 # Distinct from playbook.incident_management@v1 (NIS2 Art. 23-shaped
 # notification engine) and playbook.dora_tlpt_programme@v1 (Chapter
 # IV testing-programme discipline).
@@ -68,7 +68,7 @@ oscal:
       defined timelines); the three DORA Art. 19 milestones are the
       DORA-specific application of that discipline against the ESA /
       NCA authority chain and the ITS content shape (Commission
-      Implementing Regulation (EU) 2024/2956). Reused from the
+      Implementing Regulation (EU) 2025/302). Reused from the
       content/controls/control.dora_submission_templates@v1 overlay.
 
   - control_ref: control.incident_timeline_signals@v1
@@ -204,7 +204,7 @@ dora:
       and no later than 24 hours from awareness. The
       notify-authority-initial step is the audit-evident discharge
       of this milestone; content shape per Commission Implementing
-      Regulation (EU) 2024/2956 (ITS).
+      Regulation (EU) 2025/302 (ITS).
 
   - mapping_id: dora:art-19-intermediate-72h
     article: 19(4)(b)

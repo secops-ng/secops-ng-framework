@@ -19,7 +19,7 @@ Canonical CACAO playbook:
 Scenario, workflow, regulatory anchors (DORA Art. 19 with the Art. 18
 classification predicate, the Commission Delegated Regulation (EU)
 2024/1772 RTS on classification, and the Commission Implementing
-Regulation (EU) 2024/2956 ITS on reporting content), and
+Regulation (EU) 2025/302 ITS on reporting content), and
 OSCAL / D3FEND control bindings are documented in that folder's
 `mappings.yaml`. This folder holds the emitted artifact, a co-located
 byte-identical copy of the CACAO source for easy diff inspection, and

@@ -10,7 +10,7 @@ delegate to one framework-agnostic helper at
 `compilers._shared.evidence.dora_art19_report`; the field derivations
 below are the contract that helper implements.
 
-The Commission Implementing Regulation (EU) 2024/2956 field-level
+The Commission Implementing Regulation (EU) 2025/302 field-level
 vocabulary tightening of `impact_indicators` stays deferred to the
 EXTEND-schema sibling card per the original SKELETON scope split.
 
@@ -23,8 +23,9 @@ EXTEND-schema sibling card per the original SKELETON scope split.
 - Commission Delegated Regulation (EU) 2024/1772 — RTS on
   classification of major ICT-related incidents (Article 18(1)
   classifier; recurring-incident rule under Article 18(2)).
-- Commission Implementing Regulation (EU) 2024/2956 — ITS on the
-  standard forms, templates and procedures (field-level vocabulary
+- Commission Implementing Regulation (EU) 2025/302 — ITS on the
+  standard forms, templates and procedures for reporting a major
+  ICT-related incident (field-level vocabulary
   tightening deferred to EXTEND).
 
 ## Upstream artifact
@@ -117,7 +118,7 @@ in a non-breaking refactor (no schema bump).
 The Art. 19 impact indicators are populated incrementally across the
 chain: most fields are empty/`None` at `initial_4h`, partially
 populated at `intermediate_72h`, and fully populated at `final_1mo`.
-The Commission ITS (EU) 2024/2956 field-level vocabulary tightening
+The Commission ITS (EU) 2025/302 field-level vocabulary tightening
 of `data_loss_indicator`, `affected_functions`, and
 `geographic_scope` is deferred to the EXTEND-schema sibling card —
 the CORE layer pins the closed alphabet on `data_loss_indicator` and
@@ -197,7 +198,7 @@ Pinned by:
 - **EXTEND-SCHEMA** — shared vocabularies at
   `schemas/dora_data_impact.json`,
   `schemas/dora_mitigation_state.json`, and the Commission ITS (EU)
-  2024/2956 field-level tightening of `impact_indicators`.
+  2025/302 field-level tightening of `impact_indicators`.
 - **EXTEND-METRICS** — DORA-side companion KPIs to the existing NIS2
   Art. 23 milestone KPIs
   (`kpi.dora_initial_4h_on_time@v1`,

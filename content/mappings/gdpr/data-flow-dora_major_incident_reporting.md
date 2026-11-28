@@ -53,7 +53,7 @@ report (72h), and the final report (one month after the
 intermediate report) are mandatory submissions to the competent
 authority (the operator's sectoral supervisor — EBA / ESMA / EIOPA
 via the national competent authority) against the ITS content shape
-under Commission Implementing Regulation (EU) 2024/2956. The lawful
+under Commission Implementing Regulation (EU) 2025/302. The lawful
 basis is the DORA reporting duty itself; the personal data carried
 inside the submission envelopes is processed only to the extent the
 ITS intake template requires.
@@ -241,7 +241,7 @@ DORA-mandated destinations that are EU-resident by construction:
 the operator's national competent authority is a Member-State
 supervisor, and the three European Supervisory Authorities (EBA,
 ESMA, EIOPA) are Union agencies. The ITS submission channel per
-Commission Implementing Regulation (EU) 2024/2956 is operated by
+Commission Implementing Regulation (EU) 2025/302 is operated by
 the NCA / ESA chain within the EU. The workflow is designed to
 execute end-to-end on the operator's sovereign-hosted runtime (one
 of the EU-hostable reference targets — n8n self-host, Temporal
