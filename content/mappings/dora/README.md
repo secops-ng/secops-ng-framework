@@ -86,7 +86,7 @@ private repos).
 
 Citations point at the EU instrument (CELEX + EUR-Lex URL). DORA-specific
 Delegated/Implementing Regulations (2024/1772, 2024/1774, 2024/2955,
-2024/2956) are cited verbatim.
+2025/301, 2025/302) are cited verbatim.
 
 ## ID conventions
 

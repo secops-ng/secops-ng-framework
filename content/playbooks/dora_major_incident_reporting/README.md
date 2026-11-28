@@ -24,7 +24,7 @@ each milestone's clock runs from the one before it:
    awareness (Art. 5(1)(a)); when the incident is classified as major
    more than 24 hours after awareness, within 4 hours of classification
    (Art. 5(2)). ITS content shape per Commission Implementing
-   Regulation (EU) 2024/2956.
+   Regulation (EU) 2025/302.
 2. **Intermediate report** — within **72 hours** of the *submission of
    the initial notification* (Art. 5(1)(b)), not of classification; an
    updated intermediate report follows when regular activities have
@@ -186,7 +186,7 @@ by design.
    dated decision still closes the audit-evident chain.
 3. **notify-authority-initial** — package the initial notification
    against the ITS content shape (Commission Implementing Regulation
-   (EU) 2024/2956) and dispatch to the competent authority. Due within
+   (EU) 2025/302) and dispatch to the competent authority. Due within
    4 hours of classification / 24 hours from awareness.
 4. **notify-authority-intermediate** — package the intermediate report
    against the ITS content shape and dispatch. Due within 72 hours of

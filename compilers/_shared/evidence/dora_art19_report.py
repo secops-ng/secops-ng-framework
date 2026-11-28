@@ -224,7 +224,7 @@ class ImpactIndicators:
 
     The shape is intentionally permissive at the CORE layer — most
     fields are operator-supplied per the operator's own CACAO
-    variables. The Commission ITS (EU) 2024/2956 field-level
+    variables. The Commission ITS (EU) 2025/302 field-level
     vocabulary tightening is deferred to the EXTEND-schema sibling
     card; the emitter rejects shapes that would fail the schema's
     additionalProperties:false envelope today.

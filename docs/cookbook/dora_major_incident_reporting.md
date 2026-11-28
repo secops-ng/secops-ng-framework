@@ -78,7 +78,7 @@ obligation atoms this playbook operates against are:
   within 4 hours of classification as major and no later than 24 hours
   from awareness of the incident, the financial entity submits the
   initial notification to the competent authority on the ITS content
-  shape (Commission Implementing Regulation (EU) 2024/2956).
+  shape (Commission Implementing Regulation (EU) 2025/302).
 - **Art. 19(4)(b)** — intermediate report. Within 72 hours of the
   submission of the initial notification (Commission Delegated
   Regulation (EU) 2025/301, Art. 5(1)(b); an updated report follows
@@ -211,7 +211,7 @@ submission) and the OCSF telemetry class each step reads or emits.
 | `…000001`   | dora_major_incident_reporting_start | edge wiring only — no body                                                                                                                                                                                                                                          | n/a            |
 | `…000002`   | detect_and_classify                 | evaluate the incident register entry against the Commission Delegated Regulation (EU) 2024/1772 major-ICT-related-incident classification criteria; emit the dated classification-decision record; set `__classification_decision_id__`                              | adapter-bound  |
 | `…000008`   | major_incident_gate                 | `if-condition` on `__incident_major__`, extracted from the classification envelope: true files the three reports, false goes straight to `close_and_archive`                                                                                                         | n/a            |
-| `…000003`   | notify_authority_initial            | package the Art. 19(4)(a) initial notification against the ITS content shape (Commission Implementing Regulation (EU) 2024/2956) and dispatch to the competent authority within 4h of classification / 24h from awareness; set `__initial_notification_id__`         | adapter-bound  |
+| `…000003`   | notify_authority_initial            | package the Art. 19(4)(a) initial notification against the ITS content shape (Commission Implementing Regulation (EU) 2025/302) and dispatch to the competent authority within 4h of classification / 24h from awareness; set `__initial_notification_id__`         | adapter-bound  |
 | `…000004`   | notify_authority_intermediate       | package the Art. 19(4)(b) intermediate report against the ITS intermediate-report template and dispatch within 72h of the initial notification's submission (or earlier on early-recovery edge); set `__intermediate_report_id__`                                                            | adapter-bound  |
 | `…000005`   | notify_authority_final              | package the Art. 19(4)(c) final report (root-cause, final impact, remediation, lessons learned, action plan, residual-risk statement) against the ITS final-report template and dispatch no later than one month after the intermediate report; set `__final_report_id__` | adapter-bound  |
 | `…000006`   | close_and_archive                   | compose the dated cycle-archival record referencing the classification decision, the three submissions, the authority acknowledgements, and any cross-regime parallel-notification chains; set `__cycle_archive_id__`                                                   | adapter-bound  |
@@ -308,7 +308,7 @@ classification decision.
 
 Each notification step composes the outbound submission body against
 the ITS content shape Commission Implementing Regulation (EU)
-2024/2956 fixes. The three ITS templates (initial, intermediate,
+2025/302 fixes. The three ITS templates (initial, intermediate,
 final) are the outbound envelope the competent authority reads
 against. The framework declares the per-step composer contract; the
 operator's implementation binds the composer to the operator's
@@ -374,9 +374,11 @@ shape this RTS fixes; the classification-decision record retains the
 per-criterion signal so a supervisory reviewer can replay the
 decision on the same rubric.
 
-**Commission Implementing Regulation (EU) 2024/2956** — the ITS on
-the standard templates for the register of information and for
-major-ICT-related-incident reporting. The three notification steps
+**Commission Implementing Regulation (EU) 2025/302** — the ITS on
+the standard forms, templates and procedures for reporting a major
+ICT-related incident (DORA Art. 20(b)). Not to be confused with
+Implementing Regulation (EU) 2024/2956, the register-of-information
+templates of Art. 28(9). The three notification steps
 compose submission bodies on the templates this ITS fixes (initial,
 intermediate, final); the operator's evidence store retains each as
 the durable Article 19 record and the operator's per-authority
@@ -775,7 +777,7 @@ across n8n, Temporal, and LangGraph replays.
   "artifact_id": "sha256:<64-hex>",
   "incident_id": "inc.<operator-scoped-id>",
   "classification_decision_id": "sha256:<64-hex>",
-  "its_template_version": "2024/2956.initial",
+  "its_template_version": "2025/302.initial",
   "dispatched_at": "2026-01-15T17:05:00Z",
   "authority_channel_ref": "<per-NCA channel token>",
   "authority_acknowledgement": {
@@ -819,7 +821,7 @@ across n8n, Temporal, and LangGraph replays.
   classifier applies them; the framework does not author them.
 - **The ITS submission-body composer.** The three ITS templates
   (initial, intermediate, final) are the shape Commission
-  Implementing Regulation (EU) 2024/2956 fixes; the operator-side
+  Implementing Regulation (EU) 2025/302 fixes; the operator-side
   composer that fills each template against the operator's data
   model is operator-owned.
 - **The competent-authority notification channel.** Each national
@@ -873,10 +875,10 @@ playbook set around it evolves.
 - Commission Delegated Regulation (EU) 2024/1772 — RTS on the
   criteria for the classification of ICT-related incidents and cyber
   threats under DORA Article 18.
-- Commission Implementing Regulation (EU) 2024/2956 — ITS on the
-  standard templates for the register of information under DORA
-  Article 28(9) and for the notification of major ICT-related
-  incidents under DORA Article 19.
+- Commission Implementing Regulation (EU) 2025/302 — ITS on the
+  standard forms, templates and procedures for financial entities to
+  report a major ICT-related incident and to notify a significant
+  cyber threat (DORA Article 20(b)).
 - NIS2 — Directive (EU) 2022/2555, Article 23, significant-incident
   reporting (cross-regime sibling).
 - GDPR — Regulation (EU) 2016/679, Articles 33 and 34, personal-

@@ -16,8 +16,9 @@ Regulatory anchors:
 - **Commission Delegated Regulation (EU) 2024/1772** — RTS on the
   classification of major ICT-related incidents (Article 18(1)
   classifier).
-- **Commission Implementing Regulation (EU) 2024/2956** — ITS on
-  standard forms, templates and procedures (out of scope at the CORE
+- **Commission Implementing Regulation (EU) 2025/302** — ITS on
+  standard forms, templates and procedures for reporting a major
+  ICT-related incident (out of scope at the CORE
   layer; the EXTEND sibling card pins the field-level vocabulary).
 
 The four artifacts committed under `evidence/`:
@@ -66,7 +67,7 @@ artifact-bytes level.
 - **EXTEND-SCHEMA** — shared vocabularies at
   `schemas/dora_data_impact.json` and
   `schemas/dora_mitigation_state.json`, plus the Commission ITS (EU)
-  2024/2956 field-level tightening of `impact_indicators`.
+  2025/302 field-level tightening of `impact_indicators`.
 - **EXTEND-METRICS** — per-milestone on-time KPI specs
   (`kpi.dora_initial_4h_on_time@v1`, etc.) that complement the
   existing NIS2 Art. 23 milestone KPIs.

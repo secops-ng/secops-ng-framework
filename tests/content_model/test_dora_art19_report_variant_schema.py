@@ -328,7 +328,7 @@ def test_dora_art19_variant_mapping_doc_exists_and_enumerates_fields() -> None:
     every top-level schema field at least once, and carry no
     ``TODO(CORE)`` markers — every derivation deferred at SKELETON has
     been resolved at CORE. The EXTEND-deferred Commission ITS
-    (EU) 2024/2956 field-level vocabulary tightening is tracked with
+    (EU) 2025/302 field-level vocabulary tightening is tracked with
     explicit ``EXTEND`` references rather than ``TODO`` markers.
     """
     assert DORA_ART19_VARIANT_DOC.is_file(), (
