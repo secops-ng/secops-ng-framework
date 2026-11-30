@@ -16,11 +16,61 @@ cadence (plus the post-major-incident review trigger the same
 paragraph names), keyed on the five section atoms rather than the
 per-playbook fan-out.
 
-Status: **SKELETON**. Action steps are scaffolded as CACAO v2 actions
-with `control_refs` / `telemetry_refs` / `metric_refs` stubs; the
-per-section evidence-collection primitive, the evidence-to-section
-mapping primitive, the coverage-scoring rubric, and the dated
-attestation-emission are placeholders that a sibling CORE card lands.
+Status: **CORE-PRIM**. Each of the four action steps has a deterministic
+primitive under `primitives/`; the steps are not bound to them yet. See
+Status below.
+
+## Status
+
+`maturity: experimental`. All four action steps have a deterministic
+primitive under `primitives/`, each executed directly by
+`tests/playbooks/dora_ict_risk_selfassess/test_primitives.py`. The steps
+do not bind them yet: binding them through `core_body`, regenerating the
+three reference targets and recomputing the graduation checklist is the
+wire, the next stage.
+
+| Step | Primitive |
+|---|---|
+| collect section evidence | `collection.collect_section_evidence` |
+| map evidence to sections | `mapping.map_evidence_to_sections` |
+| score per-section coverage | `scoring.score_section_coverage` |
+| report attestation | `attestation.compose_attestation` |
+
+Decisions the primitives fix, each against the text of Regulation (EU)
+2022/2554:
+
+- **A review has an Art. 6(5) reason.** The framework is reviewed at
+  least once a year (periodically for a microenterprise), upon a major
+  ICT-related incident, and following supervisory instructions or
+  conclusions from testing or audit. The trigger is one of those five,
+  and every trigger but the scheduled review names its event.
+- **Scope is an input, and what it leaves out is on the record.** Chapter
+  II runs from Art. 5 (governance) to Art. 14 (communication); Art. 15
+  mandates technical standards and Art. 16 is the simplified framework
+  for the entities to which Arts. 5 to 15 do not apply. A run assesses
+  the articles it is given, and the attestation lists every Chapter II
+  article it did not assess and states `whole_chapter` only when none is
+  missing.
+- **Evidence binds through the corpus's DORA mapping atoms.** A record
+  binds to every in-scope article whose atoms in `content/mappings/dora/`
+  name its producing playbook, paragraph-level atoms (`9(4)(a)`) and
+  multi-article atoms (`24; 26`) included. Every in-scope article is
+  enumerated, and unbound evidence is kept on the attestation.
+- **The rubric is complete, and only exceptions in force cover.** Every
+  in-scope article has a freshness threshold. An article with no evidence
+  is covered by a declared exception only while it is approved and not
+  expired. A missed scoring deadline leaves every article `unscored`, and
+  the verdict counts that as uncovered.
+- **The attestation is always emitted**, with one of four verdicts:
+  `all_present_and_current`, `mixed_with_declared_exceptions`,
+  `partial_coverage_with_gaps`, `uncovered`.
+
+Owed to the wire: the SKELETON fixes the scope at five articles (6, 7,
+8, 10, 11) and calls the result a whole-Chapter roll-up. With that
+scope, the attestation reports Arts. 5, 9, 12, 13 and 14 as not
+assessed. Whether the playbook's default scope becomes all of Chapter II
+is a decision for the wire, and it carries outbound mapping backlinks
+for the five articles it would add.
 
 ## Contents
 
