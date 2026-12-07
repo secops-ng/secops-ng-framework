@@ -19,6 +19,10 @@ risk management framework under Regulation (EU) 2022/2554, Art. 6(5).
   that produced it and when. A record outside the window is excluded and
   listed, not silently dropped; a record without attribution, or listed
   twice, is refused.
+* **An attestation is not its own evidence.** The corpus's DORA atoms name
+  this playbook among those they anchor, so an earlier attestation would
+  otherwise count as evidence for the articles it attested. A record this
+  playbook produced is excluded and listed apart.
 
 Read-only and pure: the evidence store and the producing playbooks stay
 adapter-bound. The identifier is a digest of the window and its content,
@@ -43,6 +47,7 @@ from ._common import (
 
 __all__ = ["TRIGGERS", "InvalidEvidenceCollectionError", "collect_section_evidence"]
 
+SELF = "playbook.dora_ict_risk_selfassess@"
 TRIGGERS: tuple[str, ...] = (
     "scheduled_review",
     "major_ict_incident",
@@ -103,7 +108,7 @@ def collect_section_evidence(
         ref = pointer(trigger_ref, "trigger_ref", err)
     scope = articles(scope_articles, "scope_articles", err)
 
-    records, excluded, seen = [], [], set()
+    records, excluded, own, seen = [], [], [], set()
     for i, r in enumerate(items(evidence_records, "evidence_records", err)):
         f = f"evidence_records[{i}]"
         exact_keys(r, {"evidence_ref", "playbook", "captured_at"}, f, err)
@@ -113,7 +118,9 @@ def collect_section_evidence(
         seen.add(eref)
         producer = playbook(r["playbook"], f"{f}.playbook", err)
         at = zulu(r["captured_at"], f"{f}.captured_at", err)
-        if start <= at <= end:
+        if producer.startswith(SELF):
+            own.append(eref)
+        elif start <= at <= end:
             records.append(
                 {"evidence_ref": eref, "playbook": producer, "captured_at": r["captured_at"]}
             )
@@ -130,6 +137,7 @@ def collect_section_evidence(
         "articles_not_assessed": [a for a in CHAPTER_II if a not in scope],
         "records": sorted(records, key=lambda r: r["evidence_ref"]),
         "excluded_outside_window": sorted(excluded),
+        "excluded_own_attestations": sorted(own),
         "collected_at": collected_at,
     }
     return {"evidence_set_id": digest("evidence", window, canonical(record)), **record}

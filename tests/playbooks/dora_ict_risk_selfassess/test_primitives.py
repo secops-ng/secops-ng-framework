@@ -156,6 +156,13 @@ def test_evidence_outside_the_window_is_excluded_and_listed():
     assert es["excluded_outside_window"] == ["ev:old"]
 
 
+def test_an_earlier_attestation_is_not_evidence():
+    es = collect(records=RECORDS + [rec("ev:last-year", "playbook.dora_ict_risk_selfassess@v1")])
+    assert "ev:last-year" not in [r["evidence_ref"] for r in es["records"]]
+    assert es["excluded_own_attestations"] == ["ev:last-year"]
+    assert es["excluded_outside_window"] == []
+
+
 @pytest.mark.parametrize(
     "kwargs, match",
     [
@@ -239,13 +246,16 @@ def test_the_corpus_atom_index_maps_the_playbooks_own_atoms():
                     "playbook_refs": entry.get("playbook_refs") or [],
                 }
             )
-    es = collect(
-        scope=list(CHAPTER_II), records=[rec("ev:self", "playbook.dora_ict_risk_selfassess@v1")]
-    )
+    own = "playbook.dora_ict_risk_selfassess@v1"
+    producers = sorted({p for a in index for p in a["playbook_refs"]} - {own})
+    records = [rec(f"ev:{i}", p) for i, p in enumerate(producers)] + [rec("ev:own", own)]
+    es = collect(scope=list(CHAPTER_II), records=records)
+    assert es["excluded_own_attestations"] == ["ev:own"]
     mp = map_evidence_to_sections(es, index)
-    bound = [s["article"] for s in mp["sections"] if s["evidence"]]
-    assert set(FIVE) <= set(bound)
     assert all(s["atoms"] for s in mp["sections"])  # every Chapter II article has at least one atom
+    # Art. 7's only atom names this playbook alone: no other playbook evidences it yet, so it
+    # scores as uncovered unless the operator declares an exception.
+    assert {s["article"] for s in mp["sections"] if not s["evidence"]} <= {"7"}
 
 
 # --- scoring

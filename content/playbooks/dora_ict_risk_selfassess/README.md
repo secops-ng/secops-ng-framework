@@ -56,6 +56,13 @@ Decisions the primitives fix, each against the text of Regulation (EU)
   name its producing playbook, paragraph-level atoms (`9(4)(a)`) and
   multi-article atoms (`24; 26`) included. Every in-scope article is
   enumerated, and unbound evidence is kept on the attestation.
+- **An attestation is not its own evidence.** The Art. 6, 7, 8, 10 and 11
+  atoms name this playbook among the ones they anchor, so an earlier run's
+  attestation would bind as evidence for the articles it attested. The
+  collect step excludes any record this playbook produced and lists it
+  apart. Art. 7's only atom names this playbook alone, so in the corpus
+  as it stands no other playbook evidences Art. 7: it scores
+  `absent_uncovered` unless the operator declares an exception.
 - **The rubric is complete, and only exceptions in force cover.** Every
   in-scope article has a freshness threshold. An article with no evidence
   is covered by a declared exception only while it is approved and not
