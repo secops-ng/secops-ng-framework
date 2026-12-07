@@ -15,11 +15,68 @@ snapshots on an evaluation-window cadence): this playbook is the
 cadence they document, keyed on the ten sub-clause atoms rather than
 the per-playbook fan-out.
 
-Status: **SKELETON**. Action steps are scaffolded as CACAO v2 actions
-with `control_refs` / `telemetry_refs` / `metric_refs` stubs; the
-per-clause evidence-collection primitive, the evidence-to-clause
-mapping primitive, the coverage-scoring rubric, and the dated
-attestation-emission are placeholders that a sibling CORE card lands.
+Status: **CORE-PRIM**. Each of the four action steps has a deterministic
+primitive under `primitives/`; the steps are not bound to them yet. See
+Status below.
+
+## Status
+
+`maturity: experimental`. All four action steps have a deterministic
+primitive under `primitives/`, each executed directly by
+`tests/playbooks/nis2_self_assessment/test_primitives.py`. The steps do
+not bind them yet: binding them through `core_body`, regenerating the
+three reference targets and recomputing the graduation checklist is the
+wire, the next stage.
+
+| Step | Primitive |
+|---|---|
+| collect clause evidence | `collection.collect_clause_evidence` |
+| map evidence to clauses | `mapping.map_evidence_to_clauses` |
+| score per-clause coverage | `scoring.score_clause_coverage` |
+| report attestation | `attestation.compose_attestation` |
+
+Decisions the primitives fix, each against the text of Directive (EU)
+2022/2555:
+
+- **The whole Article, always.** Art. 21(2) says the measures "shall
+  include at least" all ten points, so the atom set is fixed at
+  `nis2:art-21-2-a` to `-j` and no run assesses a subset.
+- **A run has a reason.** NIS2 sets no self-assessment cadence, so the
+  operator documents one. A run is a `scheduled_review` on that cadence,
+  an `on_demand` attestation, or a `supervisory_request`: under Art.
+  32(2)(e) or (g) for an essential entity, and under Art. 33(2)(d) or
+  (f) for an important entity, where Art. 33(1) makes supervision ex
+  post. Every trigger but the scheduled review names its request.
+- **An attestation is not its own evidence.** Every Art. 21(2) atom
+  names this playbook among the ones it anchors, so an earlier run's
+  attestation would bind as evidence for all ten points. The collect
+  step excludes any record this playbook produced and lists it apart.
+- **Evidence binds through the corpus's NIS2 mapping atoms.** A record
+  binds to every point whose atoms in `content/mappings/nis2/` name its
+  producing playbook, the point's extra atoms included (21(2)(e) has
+  three). Atoms outside Art. 21(2) are ignored. The index must carry
+  the playbook's own ten atoms, each citing its own point, or the step
+  refuses it. Every point is enumerated, and unbound evidence is kept on
+  the attestation. Where the operator supplies a producing playbook's
+  control, telemetry and metric refs, its records carry them.
+- **The rubric is complete, and only exceptions in force cover.** Every
+  point has a freshness threshold. A point with no evidence is covered by
+  a declared exception only while it is approved and not expired. An
+  exception records how the operator meets a point by other means; it
+  does not waive the point. A missed scoring deadline leaves every point
+  `unscored`, and the verdict counts that as uncovered.
+- **The attestation is always emitted**, with one of four verdicts:
+  `all_present_and_current`, `mixed_with_declared_exceptions`,
+  `partial_coverage_with_gaps`, `uncovered`. It carries the unbound
+  evidence, the records outside the window and the excluded earlier
+  attestations beside the verdict.
+
+Owed to the wire: the step descriptions name a
+`schemas/evidence/nis2-self-assessment.schema.json` for the attestation
+record, which does not exist yet; the wire lands it from the record
+`compose_attestation` emits. Where the target bodies get the atom index
+and the overlay refs (read from the corpus when the playbook is
+compiled, or supplied by the operator) is also the wire's decision.
 
 ## Contents
 
