@@ -70,7 +70,7 @@ entries:
       - kri.escalation_tier_breach@v1
     notes: >-
       Submission content shape is Commission Implementing Regulation
-      (EU) 2024/2956 (ITS). The framework provides Pydantic-validated
+      (EU) 2025/302 (ITS). The framework provides Pydantic-validated
       schemas mirroring the ITS templates; submission transport is
       operator-owned. The data_exfil CACAO playbook gates regulator
       notification through the `regulator notification threshold met?`

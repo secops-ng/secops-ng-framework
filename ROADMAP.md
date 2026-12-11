@@ -1516,7 +1516,7 @@ one playbook's provenance.
 - **Sovereign-stack constraints:** CACAO v2 content only, no
   proprietary schema. DORA Art. 19 is the primary regulatory
   anchor; content shape follows Commission Implementing Regulation
-  (EU) 2024/2956 (ITS). No hardcoded competent-authority endpoint
+  (EU) 2025/302 (ITS). No hardcoded competent-authority endpoint
   — the operator wires the ESA / NCA channel at the compile-target
   config layer. Distinct from the NIS2 Art. 23-flavoured
   `incident_management` lane; the two are cross-regime siblings
@@ -1529,7 +1529,7 @@ one playbook's provenance.
 - **Source:** DORA (Regulation (EU) 2022/2554) Art. 18-19;
   Commission Delegated Regulation (EU) 2024/1772 (RTS on
   incident classification); Commission Implementing Regulation
-  (EU) 2024/2956 (ITS on incident-reporting templates); NIS2
+  (EU) 2025/302 (ITS on incident-reporting templates); NIS2
   (Directive (EU) 2022/2555) Art. 23; GDPR (Regulation (EU)
   2016/679) Art. 33-34.
 - **Shipped via:**
