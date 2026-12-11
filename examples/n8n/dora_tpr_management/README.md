@@ -3,10 +3,11 @@
 Worked example: the `playbook.dora_tpr_management@v1` CACAO v2
 playbook compiled by the n8n reference compiler. Operators can import
 `workflow.n8n.json` directly into an n8n instance to see the topology
-the emitter produces; binding the placeholder Set-node steps to real
-connectors (vendor register, contract repository, criticality-scoring
-inputs, exit-strategy documentation store, and the periodic-review
-signal source) is the operator's job.
+the emitter produces. Each of the five action steps is a Code node that
+calls its primitive; feeding the adapter inputs (function register,
+provider profile, contract clauses, review inputs, exit strategy) and
+connecting the register and exit-attestation sinks is the operator's
+job.
 
 ## Source
 
@@ -37,11 +38,11 @@ the regeneration script.
    canonical playbook. The workflow is **inactive** by default —
    review and bind it to your own connectors before activating.
 
-The emitted workflow is a *snapshot of intent*, not a runnable
-playbook. The Set nodes carry the CACAO I/O contract (`in_args` /
-`out_args`) plus the `x_secops_ng` reference bundles (control,
-detection, telemetry, metric) as editable assignments; binding those
-rows to real connectors is the operator's job.
+The emitted workflow is a *snapshot of intent*, not a deployable
+playbook. Each Code node imports its primitive from
+`content.playbooks.dora_tpr_management.primitives` and binds the step's
+envelope to the call; the inputs it reads are the CACAO I/O contract
+(`in_args`), which the operator's connectors supply.
 
 ## Regeneration
 

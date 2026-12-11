@@ -20,255 +20,140 @@ _TRACER = trace.get_tracer(__name__)
 from ._audit_mirror import AuditRecord, AuditTrail
 
 @activity.defn
-async def onboarding_risk_assessment(provider_handle: str, function_supported: str) -> dict[str, object]:
-    """TODO (CORE): pre-contractual risk-assessment primitive. The action body scores a candidate ICT third-party service provider against the operator's documented pre-contractual risk-assessment rubric, keyed on the function the provider supports (`__function_supported__`) and the provider handle (`__provider_handle__`). The rubric axes DORA Article 28(4) names — function criticality (does the function this provider supports qualify as critical or important under the operator's declared critical-or-important-function register), sub-outsourcing chain (declared sub-outsourcing depth and per-node criticality carry), data-location (EU / EEA / third-country processing locations declared by the provider), and concentration exposure (the operator's current concentration on this provider on the same function axis) — are composed into the closed risk-assessment block the register row consumes. Sets `__criticality_determination__` and `__risk_assessment_ref__`. Read-only against the provider's declared shape: the assessment step does not mutate the provider's declared attestations, it composes an operator-side view keyed on the rubric axes. SKELETON pins the topology + ID + regulatory anchor refs; the deterministic rubric application, sub-outsourcing chain traversal, and concentration-risk scoring are owned by CORE-PRIM.
+async def onboarding_risk_assessment(provider_handle: str, function_supported: str, function_register: str, provider_profile: dict[str, object], existing_arrangements: str, supervisory_conditions_met: bool, due_diligence_ref: str, conflicts_of_interest: dict[str, object], information_security_standards: str, assessed_at: str) -> dict[str, object]:
+    """Assess the prospective arrangement before it is entered into (Art. 28(4) and (5)). Criticality is read from the operator's function register: critical_or_important or not_critical_or_important, and an unlisted function is refused. Four preconditions block while they stand: supervisory conditions not met (28(4)(b)), no due diligence (28(4)(d)), conflicts of interest not assessed (28(4)(e)) and no information security standard named (28(5)). For a critical or important function the Art. 29 concentration findings are recorded: a provider not easily substitutable, other critical arrangements with the same or a closely connected provider, permitted subcontracting, third-country establishment and chains longer than one tier. Whether to contract stays the entity's decision. Produces __risk_assessment__, from which __risk_assessment_ref__ and __criticality_determination__ are extracted.
 
     CACAO step_id: action--d07a7970-0000-4000-8000-000000000002
     """
-    # CACAO `manual` command — this activity is the side-effect half of
-    # a human-in-the-loop step. The workflow class above carries the
-    # matching @workflow.signal and @workflow.query handlers.
     with _TRACER.start_as_current_span(
         name='activity.action--d07a7970-0000-4000-8000-000000000002',
-        attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '0.1.0', 'secops_ng.step.id': 'action--d07a7970-0000-4000-8000-000000000002', 'secops_ng.step.name': 'onboarding risk assessment', 'secops_ng.step.type': 'action', 'secops_ng.tool.name': 'onboarding_risk_assessment'},
+        attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '1.0.0', 'secops_ng.step.id': 'action--d07a7970-0000-4000-8000-000000000002', 'secops_ng.step.name': 'onboarding risk assessment', 'secops_ng.step.type': 'action', 'secops_ng.tool.name': 'onboarding_risk_assessment'},
     ):
         AuditTrail.current().append(
-            AuditRecord(span_name='activity.action--d07a7970-0000-4000-8000-000000000002', attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '0.1.0', 'secops_ng.step.id': 'action--d07a7970-0000-4000-8000-000000000002', 'secops_ng.step.name': 'onboarding risk assessment', 'secops_ng.step.type': 'action', 'secops_ng.tool.name': 'onboarding_risk_assessment'})
+            AuditRecord(span_name='activity.action--d07a7970-0000-4000-8000-000000000002', attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '1.0.0', 'secops_ng.step.id': 'action--d07a7970-0000-4000-8000-000000000002', 'secops_ng.step.name': 'onboarding risk assessment', 'secops_ng.step.type': 'action', 'secops_ng.tool.name': 'onboarding_risk_assessment'})
         )
-        raise NotImplementedError(
-            f"CACAO action stub not implemented: step_id='action--d07a7970-0000-4000-8000-000000000002'"
-        )
+        from content.playbooks.dora_tpr_management.primitives.assessment import assess_onboarding_risk
+        __risk_assessment__ = assess_onboarding_risk(provider_handle=__provider_handle__, function_supported=__function_supported__, function_register_entries=__function_register__, provider_profile=__provider_profile__, arrangements=__existing_arrangements__, supervisory_conditions_met=__supervisory_conditions_met__, due_diligence_ref=__due_diligence_ref__, conflicts_of_interest=__conflicts_of_interest__, information_security_standards=__information_security_standards__, assessed_at=__assessed_at__)
 
 ONBOARDING_RISK_ASSESSMENT_RETRY_POLICY = RetryPolicy(
     initial_interval=timedelta(seconds=1),
-    maximum_interval=timedelta(seconds=1),
-    backoff_coefficient=1.0,
-    maximum_attempts=1,
+    maximum_interval=timedelta(seconds=60),
+    backoff_coefficient=2.0,
+    maximum_attempts=3,
 )
 
 @activity.defn
-async def contractual_provisions_check(provider_handle: str, contract_ref: str) -> str:
-    """TODO (CORE): Article 30 clause-presence verification primitive. The action body reads the negotiated ICT third-party contract instance (`__contract_ref__`) and verifies the DORA Article 30(2) and 30(3) closed clause set is present — service description, data-processing locations, exit-strategy obligations, audit rights, termination rights, sub-contracting conditions, service-level descriptions, insolvency and resolution provisions. Each clause is scored present / present_with_deviation / absent against the operator's declared clause-shape rubric; the block carries the per-clause status plus the deviation notes for downstream register-row composition. Sets `__clause_check_ref__`. Absent-clause status is a hard signal onto the register row: the row is still composed (the register carries an entry for every ICT third-party service provider under contract, per Article 28), but the row is flagged as clause-incomplete so the operator's governance surface can drive the negotiation lever. SKELETON pins the topology + ID + regulatory anchor refs; the deterministic clause-presence check body, deviation-note capture, and per-clause-status vocabulary binding are owned by CORE-PRIM.
+async def contractual_provisions_check(risk_assessment: dict[str, object], contract_ref: str, contract_clauses: dict[str, object], microenterprise: bool, provisions_checked_at: str) -> dict[str, object]:
+    """Check the negotiated contract against Art. 30, point by point: Art. 30(1) and the nine elements of 30(2) for every arrangement, and 30(3)(a) to (f) with the four monitoring rights of point (e) for a critical or important function, the criticality taken from the assessment. Each clause is present, present with a recorded deviation, or absent; delegated is accepted only for a microenterprise's 30(3)(e)(i) audit rights. A required clause with no status, or a clause the Article does not have, is refused. Produces __provisions_check__, from which __clause_check_ref__ is extracted.
 
     CACAO step_id: action--d07a7970-0000-4000-8000-000000000003
     """
-    # CACAO `manual` command — this activity is the side-effect half of
-    # a human-in-the-loop step. The workflow class above carries the
-    # matching @workflow.signal and @workflow.query handlers.
     with _TRACER.start_as_current_span(
         name='activity.action--d07a7970-0000-4000-8000-000000000003',
-        attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '0.1.0', 'secops_ng.step.id': 'action--d07a7970-0000-4000-8000-000000000003', 'secops_ng.step.name': 'contractual provisions check', 'secops_ng.step.type': 'action', 'secops_ng.tool.name': 'contractual_provisions_check'},
+        attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '1.0.0', 'secops_ng.step.id': 'action--d07a7970-0000-4000-8000-000000000003', 'secops_ng.step.name': 'contractual provisions check', 'secops_ng.step.type': 'action', 'secops_ng.tool.name': 'contractual_provisions_check'},
     ):
         AuditTrail.current().append(
-            AuditRecord(span_name='activity.action--d07a7970-0000-4000-8000-000000000003', attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '0.1.0', 'secops_ng.step.id': 'action--d07a7970-0000-4000-8000-000000000003', 'secops_ng.step.name': 'contractual provisions check', 'secops_ng.step.type': 'action', 'secops_ng.tool.name': 'contractual_provisions_check'})
+            AuditRecord(span_name='activity.action--d07a7970-0000-4000-8000-000000000003', attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '1.0.0', 'secops_ng.step.id': 'action--d07a7970-0000-4000-8000-000000000003', 'secops_ng.step.name': 'contractual provisions check', 'secops_ng.step.type': 'action', 'secops_ng.tool.name': 'contractual_provisions_check'})
         )
-        raise NotImplementedError(
-            f"CACAO action stub not implemented: step_id='action--d07a7970-0000-4000-8000-000000000003'"
-        )
+        from content.playbooks.dora_tpr_management.primitives.provisions import check_contractual_provisions
+        __provisions_check__ = check_contractual_provisions(assessment=__risk_assessment__, contract_ref=__contract_ref__, clauses=__contract_clauses__, microenterprise=__microenterprise__, checked_at=__provisions_checked_at__)
 
 CONTRACTUAL_PROVISIONS_CHECK_RETRY_POLICY = RetryPolicy(
     initial_interval=timedelta(seconds=1),
-    maximum_interval=timedelta(seconds=1),
-    backoff_coefficient=1.0,
-    maximum_attempts=1,
+    maximum_interval=timedelta(seconds=60),
+    backoff_coefficient=2.0,
+    maximum_attempts=3,
 )
 
 @activity.defn
-async def register_entry(provider_handle: str, function_supported: str, criticality_determination: str, risk_assessment_ref: str, clause_check_ref: str, captured_at: str) -> str:
-    """TODO (CORE): Article 28 register-of-information row-composition primitive. The action body composes and publishes the Article 28 register row for the provider on the current lifecycle window, joining `__provider_handle__`, `__function_supported__`, `__criticality_determination__`, `__risk_assessment_ref__`, and `__clause_check_ref__` into the register-row shape the Commission Implementing Regulation (EU) 2024/2956 ITS on standard templates for the register of information declares. The row is content-addressed against the artifact_id derivation SHA-256(workflow_id|execution_id|captured_at) so a replay of the same window re-derives byte-identical bytes (the byte-parity contract the CORE-FANOUT siblings assert against). Sets `__register_row_id__`. The primitive only produces the JSON-native register row; the durable emitter wiring (register-artifact-path, content-addressed filename, atomic write, notification of the operator's accountability owner) is owned by the per-target compilers and lands with the CORE-FANOUT sibling cards. Read-only against the risk-assessment and clause-check blocks by contract; the row composition does not mutate the upstream blocks.
+async def register_entry(risk_assessment: dict[str, object], provisions_check: dict[str, object], contract_ref: str, workflow_id: str, execution_id: str, register_captured_at: str) -> dict[str, object]:
+    """Compose the arrangement's row in the Art. 28(3) register of information. Every arrangement is registered: one whose preconditions were not met or whose contract lacks a required clause is registered as it is, with the failures on the row. The row states whether the function is critical or important and carries the duty to inform the competent authority of a planned arrangement on such a function. The provisions check must be the one composed from this assessment, for this contract. Mapping the row onto the Implementing Regulation (EU) 2024/2956 templates is the register sink's work. Produces __register_row__, from which __register_row_id__ is extracted.
 
     CACAO step_id: action--d07a7970-0000-4000-8000-000000000004
     """
-    # CACAO `manual` command — this activity is the side-effect half of
-    # a human-in-the-loop step. The workflow class above carries the
-    # matching @workflow.signal and @workflow.query handlers.
     with _TRACER.start_as_current_span(
         name='activity.action--d07a7970-0000-4000-8000-000000000004',
-        attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '0.1.0', 'secops_ng.step.id': 'action--d07a7970-0000-4000-8000-000000000004', 'secops_ng.step.name': 'register entry', 'secops_ng.step.type': 'action', 'secops_ng.tool.name': 'register_entry'},
+        attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '1.0.0', 'secops_ng.step.id': 'action--d07a7970-0000-4000-8000-000000000004', 'secops_ng.step.name': 'register entry', 'secops_ng.step.type': 'action', 'secops_ng.tool.name': 'register_entry'},
     ):
         AuditTrail.current().append(
-            AuditRecord(span_name='activity.action--d07a7970-0000-4000-8000-000000000004', attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '0.1.0', 'secops_ng.step.id': 'action--d07a7970-0000-4000-8000-000000000004', 'secops_ng.step.name': 'register entry', 'secops_ng.step.type': 'action', 'secops_ng.tool.name': 'register_entry'})
+            AuditRecord(span_name='activity.action--d07a7970-0000-4000-8000-000000000004', attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '1.0.0', 'secops_ng.step.id': 'action--d07a7970-0000-4000-8000-000000000004', 'secops_ng.step.name': 'register entry', 'secops_ng.step.type': 'action', 'secops_ng.tool.name': 'register_entry'})
         )
-        raise NotImplementedError(
-            f"CACAO action stub not implemented: step_id='action--d07a7970-0000-4000-8000-000000000004'"
-        )
+        from content.playbooks.dora_tpr_management.primitives.register import compose_register_entry
+        __register_row__ = compose_register_entry(assessment=__risk_assessment__, provisions=__provisions_check__, contract_ref=__contract_ref__, workflow_id=__workflow_id__, execution_id=__execution_id__, captured_at=__register_captured_at__)
 
 REGISTER_ENTRY_RETRY_POLICY = RetryPolicy(
     initial_interval=timedelta(seconds=1),
-    maximum_interval=timedelta(seconds=1),
-    backoff_coefficient=1.0,
-    maximum_attempts=1,
+    maximum_interval=timedelta(seconds=60),
+    backoff_coefficient=2.0,
+    maximum_attempts=3,
 )
 
 @activity.defn
-async def periodic_review(provider_handle: str, register_row_id: str, review_window: str, runtime_supply_chain_evidence_ref: str) -> str:
-    """TODO (CORE): periodic-review-and-drift-detection primitive. The action body re-reads the published register row (`__register_row_id__`) on the operator's documented periodic-review cadence (`__review_window__`) and re-scores criticality against the current runtime supply-chain-evidence stream (`__runtime_supply_chain_evidence_ref__` — the artifact set playbook.supply_chain_security@v1 has emitted against this provider handle since the last invocation). The re-score composes three inputs: (i) the standing risk-assessment block, (ii) any material change declared on the contract, the sub-outsourcing chain, or the function supported since the last invocation, and (iii) the runtime-drift verdict derived from the supply-chain-evidence stream (an active `watch` or `confirmed_compromise` verdict against the provider re-enters the register on this join). The primitive emits a re-scored criticality determination, re-emits the register row on the current window, and pins the operator's declared next-review-window anchor for the next invocation. Sets `__periodic_review_ref__`. When a re-scored criticality bucket crosses a documented exit-decision threshold, the operator's governance surface consumes the review block to invoke exit-assessment; the review primitive itself does not auto-invoke exit — exit is always an operator decision. SKELETON pins the topology + ID + regulatory anchor refs; the deterministic re-scoring, runtime-drift join, and next-window anchor derivation are owned by CORE-PRIM.
+async def periodic_review(register_row: dict[str, object], review_window: str, function_register: str, runtime_supply_chain_evidence: str, material_changes: str, provider_breaches: str, supervision_impeded: bool, reviewed_at: str) -> dict[str, object]:
+    """Review the registered arrangement in the operator's review window. Criticality is re-read from the function register; a function that has become critical or important requires the competent authority to be informed, and either change requires the register row to be updated. The runtime supply-chain verdicts on this provider are read and the worst recorded. The four Art. 28(7) termination grounds are identified when they occur (a confirmed compromise is read as an evidenced ICT risk weakness under 28(7)(c)) and handed to governance through exit_decision_due; the review never invokes an exit. Produces __periodic_review__, from which __periodic_review_ref__ is extracted.
 
     CACAO step_id: action--d07a7970-0000-4000-8000-000000000005
     """
-    # CACAO `manual` command — this activity is the side-effect half of
-    # a human-in-the-loop step. The workflow class above carries the
-    # matching @workflow.signal and @workflow.query handlers.
     with _TRACER.start_as_current_span(
         name='activity.action--d07a7970-0000-4000-8000-000000000005',
-        attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '0.1.0', 'secops_ng.step.id': 'action--d07a7970-0000-4000-8000-000000000005', 'secops_ng.step.name': 'periodic review', 'secops_ng.step.type': 'action', 'secops_ng.tool.name': 'periodic_review'},
+        attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '1.0.0', 'secops_ng.step.id': 'action--d07a7970-0000-4000-8000-000000000005', 'secops_ng.step.name': 'periodic review', 'secops_ng.step.type': 'action', 'secops_ng.tool.name': 'periodic_review'},
     ):
         AuditTrail.current().append(
-            AuditRecord(span_name='activity.action--d07a7970-0000-4000-8000-000000000005', attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '0.1.0', 'secops_ng.step.id': 'action--d07a7970-0000-4000-8000-000000000005', 'secops_ng.step.name': 'periodic review', 'secops_ng.step.type': 'action', 'secops_ng.tool.name': 'periodic_review'})
+            AuditRecord(span_name='activity.action--d07a7970-0000-4000-8000-000000000005', attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '1.0.0', 'secops_ng.step.id': 'action--d07a7970-0000-4000-8000-000000000005', 'secops_ng.step.name': 'periodic review', 'secops_ng.step.type': 'action', 'secops_ng.tool.name': 'periodic_review'})
         )
-        raise NotImplementedError(
-            f"CACAO action stub not implemented: step_id='action--d07a7970-0000-4000-8000-000000000005'"
-        )
+        from content.playbooks.dora_tpr_management.primitives.review import review_arrangement
+        __periodic_review__ = review_arrangement(register_row=__register_row__, review_window=__review_window__, function_register_entries=__function_register__, supply_chain_evidence=__runtime_supply_chain_evidence__, material_changes=__material_changes__, breaches=__provider_breaches__, supervision_impeded=__supervision_impeded__, reviewed_at=__reviewed_at__)
 
 PERIODIC_REVIEW_RETRY_POLICY = RetryPolicy(
     initial_interval=timedelta(seconds=1),
-    maximum_interval=timedelta(seconds=1),
-    backoff_coefficient=1.0,
-    maximum_attempts=1,
+    maximum_interval=timedelta(seconds=60),
+    backoff_coefficient=2.0,
+    maximum_attempts=3,
 )
 
 @activity.defn
-async def exit_assessment(provider_handle: str, register_row_id: str, risk_assessment_ref: str, clause_check_ref: str, periodic_review_ref: str, exit_trigger: str, captured_at: str) -> str:
-    """TODO (CORE): Article 28(8) exit-strategy attestation-emission primitive. The action body composes and publishes the dated exit-assessment attestation for the provider when the operator invokes the step against a documented exit trigger (`__exit_trigger__`) — operator election, periodic-review failure, contractual termination, provider insolvency, or regulatory direction. The attestation joins the register row identifier, the standing risk-assessment block, the clause-check block, and the periodic-review block so the audit-evident chain from onboarding to exit is closed in one artifact. The artifact_id is derived SHA-256(workflow_id|execution_id|captured_at) so the byte-parity contract carries onto the exit surface. Sets `__exit_attestation_id__`. The primitive only produces the JSON-native attestation record; the durable emitter wiring is owned by the per-target compilers. The record discharges the Article 28(8) exit-strategy discipline the operator carries against every critical-or-important-function ICT third-party service provider; the destination sink is operator-configured (no default non-EU endpoint per the public-bar discipline).
+async def exit_assessment(register_row: dict[str, object], periodic_review: dict[str, object], exit_strategy: dict[str, object], exit_trigger: str, workflow_id: str, execution_id: str, exit_captured_at: str) -> dict[str, object]:
+    """Attest the arrangement's Art. 28(8) exit readiness every cycle, and record an exit when the entity invokes one. For a critical or important function the exit strategy is required and its gaps are listed: none at all, never or not recently tested or reviewed against the declared period, no alternatives, no transition plan, and a contract without the Art. 30(3)(f) transition period or never checked against Art. 30(3). An invoked exit names its basis, an Art. 28(7) ground, an Art. 28(8) risk or the entity's own election, and for an Art. 28(7) ground the attestation records whether the review identified it. Produces __exit_assessment__, from which __exit_attestation_id__ is extracted.
 
     CACAO step_id: action--d07a7970-0000-4000-8000-000000000006
     """
-    # CACAO `manual` command — this activity is the side-effect half of
-    # a human-in-the-loop step. The workflow class above carries the
-    # matching @workflow.signal and @workflow.query handlers.
     with _TRACER.start_as_current_span(
         name='activity.action--d07a7970-0000-4000-8000-000000000006',
-        attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '0.1.0', 'secops_ng.step.id': 'action--d07a7970-0000-4000-8000-000000000006', 'secops_ng.step.name': 'exit assessment', 'secops_ng.step.type': 'action', 'secops_ng.tool.name': 'exit_assessment'},
+        attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '1.0.0', 'secops_ng.step.id': 'action--d07a7970-0000-4000-8000-000000000006', 'secops_ng.step.name': 'exit assessment', 'secops_ng.step.type': 'action', 'secops_ng.tool.name': 'exit_assessment'},
     ):
         AuditTrail.current().append(
-            AuditRecord(span_name='activity.action--d07a7970-0000-4000-8000-000000000006', attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '0.1.0', 'secops_ng.step.id': 'action--d07a7970-0000-4000-8000-000000000006', 'secops_ng.step.name': 'exit assessment', 'secops_ng.step.type': 'action', 'secops_ng.tool.name': 'exit_assessment'})
+            AuditRecord(span_name='activity.action--d07a7970-0000-4000-8000-000000000006', attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '1.0.0', 'secops_ng.step.id': 'action--d07a7970-0000-4000-8000-000000000006', 'secops_ng.step.name': 'exit assessment', 'secops_ng.step.type': 'action', 'secops_ng.tool.name': 'exit_assessment'})
         )
-        raise NotImplementedError(
-            f"CACAO action stub not implemented: step_id='action--d07a7970-0000-4000-8000-000000000006'"
-        )
+        from content.playbooks.dora_tpr_management.primitives.exit import compose_exit_assessment
+        __exit_assessment__ = compose_exit_assessment(register_row=__register_row__, review=__periodic_review__, exit_strategy=__exit_strategy__, exit_trigger=__exit_trigger__, workflow_id=__workflow_id__, execution_id=__execution_id__, captured_at=__exit_captured_at__)
 
 EXIT_ASSESSMENT_RETRY_POLICY = RetryPolicy(
     initial_interval=timedelta(seconds=1),
-    maximum_interval=timedelta(seconds=1),
-    backoff_coefficient=1.0,
-    maximum_attempts=1,
+    maximum_interval=timedelta(seconds=60),
+    backoff_coefficient=2.0,
+    maximum_attempts=3,
 )
 
 @workflow.defn
 class PlaybookDoraTprManagementV1Workflow:
-    """SKELETON — CACAO v2 scaffold for the DORA Chapter V ICT third-party risk management workflow an EU financial entity operates against every ICT third-party service provider it contracts with. Anchored on DORA Regulation (EU) 2022/2554 Article 28 (general principles for the use of ICT third-party service providers — the third-party register, pre-contractual risk assessment, criticality determination, sub-outsourcing surface, and concentration-risk discipline) and Article 30 (key contractual provisions — the closed clause set every ICT third-party contract must carry). Distinct in scope from playbook.supply_chain_security@v1: supply_chain_security is the runtime supply-chain-signal spine (SBOM correlation, supplier-attestation lookup, per-execution supply-chain-evidence emission against NIS2 Article 21(2)(d)); this playbook is the contract-lifecycle third-party governance spine keyed on the DORA Chapter V financial-entity obligation set. Distinct in cadence from playbook.contractual_obligations_tracker@v1: contractual_obligations_tracker is the per-obligation clause-attestation cadence a financial entity runs against every declared contractual obligation regardless of counterparty type; this playbook is the whole-lifecycle third-party governance workflow the DORA register anchors, keyed on the five DORA Chapter V lifecycle atoms onboarding-risk-assessment → contractual-provisions-check → register-entry → periodic-review → exit-assessment. The lifecycle chains five steps: onboarding-risk-assessment scores a candidate ICT third-party service provider against the operator's documented pre-contractual risk-assessment rubric (function criticality, sub-outsourcing chain, data-location, concentration exposure) → contractual-provisions-check verifies the negotiated contract carries the Article 30(2) and 30(3) closed clause set (service description, data-processing locations, exit-strategy obligations, audit rights, termination rights, sub-contracting conditions) → register-entry composes and publishes the Article 28 register-of-information row for the provider, joined to the criticality determination and the accepted-clause set → periodic-review re-reads the register row on the operator's documented review cadence and re-scores criticality against the current runtime supply-chain-evidence stream so drift on the supplier surface re-enters the register → exit-assessment discharges the Article 28(8) exit-strategy discipline when the operator elects to terminate the arrangement or the provider fails a review, emitting the dated exit-assessment attestation the operator's evidence store consumes. SKELETON pins the topology + ID + regulatory anchor refs; the per-step primitive bodies (deterministic rubric application for the risk assessment, deterministic clause-presence check for the contractual-provisions verification, register-row composition against the Article 28 shape, drift detection against the runtime supply-chain-evidence stream, exit-assessment attestation emission) land in the CORE-PRIM sibling. Compile-target fan-out (n8n / Temporal / LangGraph) and per-target byte-parity goldens land in the CORE-FANOUT sibling. Inbound wiring under content/mappings/dora/ (article-19-and-28.yaml + a new article-30.yaml entry) lands in the CORE-EXTEND sibling; the SKELETON is deliberately orphan-tolerant for the 7-day grace window the G-02 orphan-CI lane declares.
+    """DORA Chapter V ICT third-party risk management for one contractual arrangement on the use of ICT services, against Regulation (EU) 2022/2554 Articles 28 to 30. Five steps, each bound to a deterministic primitive: the pre-contractual assessment (Art. 28(4) and (5), and the Art. 29 concentration-risk assessment for a critical or important function), the Art. 30 contractual provisions check, the Art. 28(3) register-of-information row, the periodic review that re-reads criticality, runtime supply-chain verdicts and material changes and identifies any Art. 28(7) termination ground, and the Art. 28(8) exit assessment that attests the exit strategy's readiness every cycle and records an exit only when the entity invokes one. Criticality is read from the operator's function register, never scored. Every arrangement is registered, compliant or not. Mapping the row onto the register of information templates of Commission Implementing Regulation (EU) 2024/2956 is the register sink's work. CACAO v2 + SecOps-NG content-model extensions.
 
     CACAO playbook id : playbook--d07a7970-0000-4000-8000-000000000001
     stable_id         : playbook.dora_tpr_management@v1
-    content_version   : 0.1.0
-    maturity          : experimental
+    content_version   : 1.0.0
+    maturity          : stable
     workflow_start    : start--d07a7970-0000-4000-8000-000000000001
     activities        : onboarding_risk_assessment, contractual_provisions_check, register_entry, periodic_review, exit_assessment
     """
-
-    # Human-in-the-loop scaffold for CACAO step action--d07a7970-0000-4000-8000-000000000002.
-    # State + signal + query — the integrator wires `run()` to
-    # await `_onboarding_risk_assessment_decision is not None` before continuing.
-    _onboarding_risk_assessment_decision: bool | None = None
-    _onboarding_risk_assessment_reason: str | None = None
-
-    @workflow.signal
-    def onboarding_risk_assessment_approve(self, decision: bool, reason: str | None = None) -> None:
-        """Signal handler — operator releases the workflow with decision/reason."""
-        self._onboarding_risk_assessment_decision = decision
-        self._onboarding_risk_assessment_reason = reason
-
-    @workflow.query
-    def onboarding_risk_assessment_status(self) -> str:
-        """Query handler — `pending` until a signal arrives, then `approved`/`denied`."""
-        if self._onboarding_risk_assessment_decision is None:
-            return "pending"
-        return "approved" if self._onboarding_risk_assessment_decision else "denied"
-
-    # Human-in-the-loop scaffold for CACAO step action--d07a7970-0000-4000-8000-000000000003.
-    # State + signal + query — the integrator wires `run()` to
-    # await `_contractual_provisions_check_decision is not None` before continuing.
-    _contractual_provisions_check_decision: bool | None = None
-    _contractual_provisions_check_reason: str | None = None
-
-    @workflow.signal
-    def contractual_provisions_check_approve(self, decision: bool, reason: str | None = None) -> None:
-        """Signal handler — operator releases the workflow with decision/reason."""
-        self._contractual_provisions_check_decision = decision
-        self._contractual_provisions_check_reason = reason
-
-    @workflow.query
-    def contractual_provisions_check_status(self) -> str:
-        """Query handler — `pending` until a signal arrives, then `approved`/`denied`."""
-        if self._contractual_provisions_check_decision is None:
-            return "pending"
-        return "approved" if self._contractual_provisions_check_decision else "denied"
-
-    # Human-in-the-loop scaffold for CACAO step action--d07a7970-0000-4000-8000-000000000004.
-    # State + signal + query — the integrator wires `run()` to
-    # await `_register_entry_decision is not None` before continuing.
-    _register_entry_decision: bool | None = None
-    _register_entry_reason: str | None = None
-
-    @workflow.signal
-    def register_entry_approve(self, decision: bool, reason: str | None = None) -> None:
-        """Signal handler — operator releases the workflow with decision/reason."""
-        self._register_entry_decision = decision
-        self._register_entry_reason = reason
-
-    @workflow.query
-    def register_entry_status(self) -> str:
-        """Query handler — `pending` until a signal arrives, then `approved`/`denied`."""
-        if self._register_entry_decision is None:
-            return "pending"
-        return "approved" if self._register_entry_decision else "denied"
-
-    # Human-in-the-loop scaffold for CACAO step action--d07a7970-0000-4000-8000-000000000005.
-    # State + signal + query — the integrator wires `run()` to
-    # await `_periodic_review_decision is not None` before continuing.
-    _periodic_review_decision: bool | None = None
-    _periodic_review_reason: str | None = None
-
-    @workflow.signal
-    def periodic_review_approve(self, decision: bool, reason: str | None = None) -> None:
-        """Signal handler — operator releases the workflow with decision/reason."""
-        self._periodic_review_decision = decision
-        self._periodic_review_reason = reason
-
-    @workflow.query
-    def periodic_review_status(self) -> str:
-        """Query handler — `pending` until a signal arrives, then `approved`/`denied`."""
-        if self._periodic_review_decision is None:
-            return "pending"
-        return "approved" if self._periodic_review_decision else "denied"
-
-    # Human-in-the-loop scaffold for CACAO step action--d07a7970-0000-4000-8000-000000000006.
-    # State + signal + query — the integrator wires `run()` to
-    # await `_exit_assessment_decision is not None` before continuing.
-    _exit_assessment_decision: bool | None = None
-    _exit_assessment_reason: str | None = None
-
-    @workflow.signal
-    def exit_assessment_approve(self, decision: bool, reason: str | None = None) -> None:
-        """Signal handler — operator releases the workflow with decision/reason."""
-        self._exit_assessment_decision = decision
-        self._exit_assessment_reason = reason
-
-    @workflow.query
-    def exit_assessment_status(self) -> str:
-        """Query handler — `pending` until a signal arrives, then `approved`/`denied`."""
-        if self._exit_assessment_decision is None:
-            return "pending"
-        return "approved" if self._exit_assessment_decision else "denied"
 
     @workflow.run
     async def run(self) -> None:
         with _TRACER.start_as_current_span(
             name='workflow.playbook.dora_tpr_management@v1',
-            attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '0.1.0'},
+            attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '1.0.0'},
         ):
             AuditTrail.current().append(
-                AuditRecord(span_name='workflow.playbook.dora_tpr_management@v1', attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '0.1.0'})
+                AuditRecord(span_name='workflow.playbook.dora_tpr_management@v1', attributes={'secops_ng.compile.target': 'temporal', 'secops_ng.playbook.id': 'playbook--d07a7970-0000-4000-8000-000000000001', 'secops_ng.playbook.version': '1.0.0'})
             )
             raise NotImplementedError(
                 f"CACAO workflow lowering not implemented: stable_id='playbook.dora_tpr_management@v1'"
