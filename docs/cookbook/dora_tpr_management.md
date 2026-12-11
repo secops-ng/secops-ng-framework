@@ -4,7 +4,7 @@ Operator-side ICT third-party risk management lifecycle a DORA-in-
 scope financial entity runs against every ICT third-party service
 provider it contracts with — from pre-contractual risk assessment
 through register maintenance and periodic re-scoring to a documented
-exit — to produce the audit-evident chain the Chapter IV supervisor
+exit — to produce the audit-evident chain the competent authority
 reads as the Chapter V discharge. The `playbook.dora_tpr_management@v1`
 CACAO playbook operates the onboarding-to-exit chain across the five
 steps that pin the DORA Article 28 / 30 obligation set: score the
@@ -51,10 +51,11 @@ periodic-review, exit-assessment — lands in each. Adapter bodies
 (critical-or-important-function register, pre-contractual risk-
 assessment rubric, contract repository, Article 30 clause-shape
 rubric, register sink, runtime supply-chain-evidence source, exit-
-strategy discipline) are declared as adapter-bound surfaces the
-operator wires; the shipped CORE artifact lands the byte-parity
-emitter fan-out under `examples/{n8n,temporal,langgraph}/dora_tpr_management/`
-and the G-03 cross-target parity test.
+strategy discipline) are the operator's surfaces; every step's logic
+is a deterministic primitive under
+`content/playbooks/dora_tpr_management/primitives/`, bound through
+`core_body`, and the three compiled targets under
+`examples/{n8n,temporal,langgraph}/dora_tpr_management/` call it.
 
 > The framework is framework-agnostic by construction. n8n /
 > Temporal / LangGraph are *three of three* reference targets;
@@ -67,8 +68,8 @@ DORA Chapter V (Articles 28 to 44) places ICT third-party risk
 management under the same accountability envelope as the Chapter II
 ICT risk management framework: the management body of a financial
 entity remains ultimately responsible for the risks the entity carries
-through its ICT third-party service providers, and Chapter IV places
-the supervisory posture in the hands of the competent authority.
+through its ICT third-party service providers, and Chapter VII (Arts. 46
+to 56) gives supervision to the competent authorities.
 The five obligation atoms this playbook operates against are:
 
 - **Art. 28(4)** — pre-contractual risk assessment. Before entering
@@ -141,19 +142,23 @@ different cadences and different operator triggers.
   chain-evidence stream (a `watch` or `confirmed_compromise`
   verdict from `playbook.supply_chain_security@v1` against the
   provider handle).
-- **Exit assessment.** Fires on a documented `__exit_trigger__` —
-  operator election, periodic-review failure, contractual
-  termination, provider insolvency, or regulatory direction. Never
-  auto-invoked: the periodic-review step surfaces a criticality-
-  threshold cross for the operator's governance surface to
-  consume, but the exit decision stays on the operator.
+- **Exit assessment.** Runs every cycle, after the review. It
+  attests whether the Art. 28(8) exit strategy is ready (for a
+  critical or important function it is required, and its gaps are
+  listed), and records an exit only when the entity sets
+  `__exit_trigger__`. Never invoked from the review: the review
+  identifies Art. 28(7) termination grounds and sets
+  `exit_decision_due`, and the decision stays with the entity's
+  governance.
 
 The workflow is idempotent against the derivation inputs at each
 step: two register-entry runs on the same
 `(workflow_id, execution_id, captured_at)` triple re-derive an
-identical `__register_row_id__` that is byte-identical across
-compile targets, and the same holds for `__exit_attestation_id__`
-on the exit-assessment step (§ 9).
+identical `__register_row_id__`, byte-identical across compile
+targets, and the same holds for `__exit_attestation_id__` on the
+exit-assessment step (§ 9). The two steps take separate instants,
+`__register_captured_at__` and `__exit_captured_at__`, so the row and
+the attestation never share an identifier.
 
 ## 3. Source of truth
 
@@ -185,80 +190,64 @@ content axis.
 
 ## 4. CACAO topology
 
-The workflow is a linear five-step lifecycle. Each action step
-carries the CACAO I/O contract (`in_args` / `out_args`) plus
-`x_secops_ng` reference bundles pinning the OSCAL control anchors
-(SR-3 supply-chain controls-and-processes, SR-6 supplier assessments-
-and-reviews) and the OCSF telemetry class each step reads or emits.
+The workflow is a linear five-step lifecycle. Each action step binds
+a deterministic primitive through `core_body` in its SecOps-NG
+extension and carries the matching `secops-ng-primitive` command,
+plus the reference bundles pinning the control anchors and the OCSF
+telemetry class each step reads or emits.
 
-| Step suffix | Step                             | Discipline                                                                                                                                                                                                                                              | Status         |
-|-------------|----------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------|
-| `…000001`   | dora_tpr_management_start        | edge wiring only — no body                                                                                                                                                                                                                              | n/a            |
-| `…000002`   | onboarding_risk_assessment       | score the candidate provider against the operator's documented pre-contractual risk-assessment rubric on the four axes Art. 28(4) names (function criticality, sub-outsourcing chain, data-location, concentration exposure); set `__criticality_determination__` and `__risk_assessment_ref__` | adapter-bound  |
-| `…000003`   | contractual_provisions_check     | verify the negotiated contract carries the Art. 30(2)/(3) closed clause set (per-clause status `present` / `present_with_deviation` / `absent`); set `__clause_check_ref__`                                                                              | adapter-bound  |
-| `…000004`   | register_entry                   | compose and publish the Art. 28 register-of-information row for the provider on the current window, joined to the risk-assessment block and the clause-check block; set `__register_row_id__`                                                            | adapter-bound  |
-| `…000005`   | periodic_review                  | re-read the register row on the operator's documented review cadence (`__review_window__`) and re-score criticality against the current runtime supply-chain-evidence stream (`__runtime_supply_chain_evidence_ref__`); set `__periodic_review_ref__`      | adapter-bound  |
-| `…000006`   | exit_assessment                  | on a documented `__exit_trigger__`, emit the dated Art. 28(8) exit-strategy attestation joining the register row, the risk-assessment block, the clause-check block, and the periodic-review block; set `__exit_attestation_id__`                        | adapter-bound  |
-| `…000007`   | dora_tpr_management_end          | edge wiring only — no body                                                                                                                                                                                                                              | n/a            |
+| Step suffix | Step | Primitive | What it fixes |
+|---|---|---|---|
+| `…000001` | dora_tpr_management_start | — | edge wiring only |
+| `…000002` | onboarding risk assessment | `assessment.assess_onboarding_risk` | criticality read from the function register (binary, never scored; an unlisted function refused); the Art. 28(4)(b), (d), (e) and 28(5) preconditions blocking; the Art. 29 concentration findings for a critical or important function |
+| `…000003` | contractual provisions check | `provisions.check_contractual_provisions` | Art. 30(1) and 30(2)(a)–(i) for every arrangement, 30(3)(a)–(f) for a critical or important function, clause by clause; delegation only for a microenterprise's 30(3)(e)(i) |
+| `…000004` | register entry | `register.compose_register_entry` | the Art. 28(3) register row for every arrangement, compliant or not, joined to the assessment and the check it was composed from |
+| `…000005` | periodic review | `review.review_arrangement` | criticality re-read, the worst runtime supply-chain verdict, material changes, and the Art. 28(7) termination grounds identified, never acted on |
+| `…000006` | exit assessment | `exit.compose_exit_assessment` | Art. 28(8) exit readiness attested every cycle; an exit recorded with its basis only when the entity invokes one |
+| `…000007` | dora_tpr_management_end | — | edge wiring only |
 
-Sequencing is `on_completion` end-to-end — the playbook is linear,
-with no conditional branching at the workflow layer. An `absent`
-clause status at `contractual_provisions_check` does not branch the
-workflow: the register row is still composed (the register carries an
-entry for every ICT third-party service provider under contract per
-Article 28) and is flagged clause-incomplete so the operator's
-governance surface can drive the negotiation lever. A criticality
-threshold cross at `periodic_review` does not auto-invoke
-`exit_assessment`: the review block is emitted, and the operator's
-governance surface consumes it to decide whether to invoke exit.
+Sequencing is `on_completion` end-to-end, with no conditional
+branching at the workflow layer. Preconditions not met or an absent
+clause do not branch: the register row is still composed, with the
+failures on it, because Art. 28(3) asks for a register of *all*
+arrangements. A termination ground at the review does not invoke an
+exit: it sets `exit_decision_due`, and the exit step records an exit
+only when the entity sets `__exit_trigger__`.
 
 ## 5. Playbook variables
 
-The playbook operates on a small set of workflow-scope variables.
-`__provider_handle__`, `__function_supported__`, `__contract_ref__`,
-`__review_window__`, `__runtime_supply_chain_evidence_ref__`,
-`__exit_trigger__`, and `__captured_at__` are external — supplied by
-the operator's onboarding, contract-management, cadence, runtime, and
-governance surfaces at lifecycle entry to each step. The remainder are
-set by downstream steps as the run progresses.
+The contract has 37 variables: 22 adapter inputs, one envelope per
+step, and the identifiers extracted from those envelopes at the
+adapter seam. Lists ride as JSON strings because CACAO has no list
+type; the adapter decodes them. Each variable's description in
+`playbook.cacao.json` is the reference; this table groups them.
 
-| Variable                                  | External? | Set by                          | Purpose                                                                                                                                                                                       |
-|-------------------------------------------|-----------|---------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `__provider_handle__`                     | yes       | operator-supplied               | stable operator-side ICT third-party service provider identifier in `provider.<id>@v<n>` shape; joins the register row and the runtime supply-chain-evidence stream on the same key            |
-| `__function_supported__`                  | yes       | operator-supplied               | short operator-defined token naming the business or ICT function the provider supports; keys the criticality determination against the operator's critical-or-important-function register     |
-| `__contract_ref__`                        | yes       | operator-supplied               | operator-side pointer to the negotiated contract instance the clause-presence check reads against                                                                                              |
-| `__review_window__`                       | yes       | operator-supplied               | reference to the periodic-review window the re-scoring runs against (typically a quarter or year reference; on material change, a change-triggered reference)                                  |
-| `__runtime_supply_chain_evidence_ref__`   | yes       | operator-supplied               | pointer to the runtime supply-chain-evidence artifact set `playbook.supply_chain_security@v1` has emitted against `__provider_handle__` since the last invocation                              |
-| `__exit_trigger__`                        | yes       | operator-supplied               | documented trigger for the exit assessment (operator election, periodic-review failure, contractual termination, provider insolvency, regulatory direction)                                    |
-| `__captured_at__`                         | yes       | operator-supplied               | RFC 3339 timestamp threaded through the register-entry and exit-assessment steps for the deterministic `artifact_id` derivation (§ 9)                                                          |
-| `__criticality_determination__`           | no        | `onboarding_risk_assessment`    | bucket assignment from the operator's declared bucket set (typically `{non_critical, important, critical}` plus a supporting-critical bucket); carried onto the register row                    |
-| `__risk_assessment_ref__`                 | no        | `onboarding_risk_assessment`    | pointer to the closed pre-contractual risk-assessment block (criticality-keyed, sub-outsourcing enumerated, data-location declared, concentration-exposure scored); consumed by register entry |
-| `__clause_check_ref__`                    | no        | `contractual_provisions_check`  | pointer to the closed clause-presence check block (per-clause status against the Art. 30(2)/(3) closed clause set plus deviation notes); consumed by register entry                            |
-| `__register_row_id__`                     | no        | `register_entry`                | opaque content-addressed identifier of the emitted register row; derives from `SHA-256(workflow_id|execution_id|captured_at)` and is target-agnostic (§ 9)                                     |
-| `__periodic_review_ref__`                 | no        | `periodic_review`               | pointer to the re-scored review block (re-scored criticality, material-change record, runtime-drift verdict, next-review anchor); consumed by exit assessment                                  |
-| `__exit_attestation_id__`                 | no        | `exit_assessment`               | opaque content-addressed identifier of the emitted exit attestation record; derives from `SHA-256(workflow_id|execution_id|captured_at)` and is target-agnostic (§ 9)                          |
+| Step | Adapter inputs | Envelope | Extracted |
+|---|---|---|---|
+| onboarding risk assessment | `__provider_handle__`, `__function_supported__`, `__function_register__` (JSON list), `__provider_profile__`, `__existing_arrangements__` (JSON list), `__supervisory_conditions_met__` (boolean), `__due_diligence_ref__`, `__conflicts_of_interest__`, `__information_security_standards__` (JSON list), `__assessed_at__` | `__risk_assessment__` | `__risk_assessment_ref__`, `__criticality_determination__` |
+| contractual provisions check | `__contract_ref__`, `__contract_clauses__`, `__microenterprise__` (boolean), `__provisions_checked_at__` | `__provisions_check__` | `__clause_check_ref__` |
+| register entry | `__workflow_id__`, `__execution_id__`, `__register_captured_at__` | `__register_row__` | `__register_row_id__` |
+| periodic review | `__review_window__`, `__runtime_supply_chain_evidence__` (JSON list), `__material_changes__` (JSON list), `__provider_breaches__` (JSON list), `__supervision_impeded__` (boolean), `__reviewed_at__` | `__periodic_review__` | `__periodic_review_ref__` |
+| exit assessment | `__exit_strategy__` (unset when there is none), `__exit_trigger__` (unset on a readiness-only cycle), `__exit_captured_at__` | `__exit_assessment__` | `__exit_attestation_id__` |
 
-The four-bucket criticality vocabulary is the invariant that pins the
-onboarding-risk-assessment and periodic-review outputs:
+Later steps read earlier envelopes, not the extracted identifiers: the
+provisions check reads `__risk_assessment__`, the register entry both
+envelopes, the review and the exit assessment `__register_row__`, and
+the exit assessment `__periodic_review__` too. Each primitive checks
+that the envelopes it joins belong together.
 
-- **`non_critical`** — the function the provider supports is not on
-  the operator's critical-or-important-function register, the sub-
-  outsourcing chain is shallow, the data-location declaration is
-  within the operator's declared acceptable set, and the
-  concentration exposure is below the operator's declared threshold.
-- **`important`** — the function is important under the operator's
-  register (below the critical bar), or a rubric axis crosses a
-  medium-tier threshold (data-location includes a third country, the
-  sub-outsourcing chain declares two or more hops, or concentration
-  exposure crosses the medium threshold).
-- **`critical`** — the function is critical under the operator's
-  register, or a rubric axis crosses a high-tier threshold.
-- **`supporting-critical`** — the provider supports a function
-  another provider critically depends on; the criticality carry from
-  the primary provider transfers onto this arrangement.
+Criticality is binary, as DORA's is: `__criticality_determination__`
+is `critical_or_important` or `not_critical_or_important`, read from
+`__function_register__` (Art. 3(22), Art. 28(4)(a)). The framework
+does not grade providers into buckets; what the entity weighs beyond
+the register (concentration, substitutability, subcontracting) is
+recorded as Art. 29 findings, not folded into the determination.
 
-The rubric is documented once in the operator's ICT risk management
-framework; the playbook applies it, it does not author it.
+The exit trigger vocabulary is the Regulation's: the four Art. 28(7)
+grounds (`significant_breach`, `material_change`,
+`ict_risk_weakness`, `supervision_impeded`), the Art. 28(8) risks
+(`provider_failure`, `service_deterioration`), and
+`operator_election`.
 
 ## 6. Adapter-bound surfaces
 
@@ -268,25 +257,22 @@ writes into; it does not ship the surface.
 
 ### 6.1 Critical-or-important-function register
 
-`onboarding_risk_assessment` reads the operator's declared register of
-the business or ICT functions that qualify as critical or important
-under DORA Article 3(22) and the operator's own governance
-documentation. Consumed to key the criticality determination against
-the supported function (`__function_supported__`). The framework
-declares the read shape (per-function id, criticality bucket, dated
-review horizon); the operator's governance surface authors and
-maintains the register.
+`onboarding risk assessment` and `periodic review` read the
+operator's register of functions, each marked critical or important
+or not under DORA Article 3(22), as `__function_register__`. A
+function the register does not list is refused, not defaulted; the
+operator's governance surface authors and maintains the register.
 
-### 6.2 Pre-contractual risk-assessment rubric
+### 6.2 Pre-contractual assessment inputs
 
-`onboarding_risk_assessment` applies the operator's documented rubric
-with the four axes Article 28(4) names — function criticality, sub-
-outsourcing chain, data-location, concentration exposure — plus the
-operator's declared threshold set. The rubric is authored once in the
-operator's ICT risk management framework under Chapter II (as an ICT
-risk management framework element) and referenced by the onboarding
-step; the framework describes the four axes and the four-bucket
-criticality vocabulary, it does not fix threshold values.
+`onboarding risk assessment` reads what the entity has established
+about the provider (`__provider_profile__`: establishment, service
+and data locations, substitutability, closely connected providers,
+subcontracting) and its own determinations: supervisory conditions
+met, due diligence, conflicts of interest assessed, information
+security standards named. The primitive records which Art. 28(4) and
+28(5) preconditions block and which Art. 29 findings apply; it fixes
+no threshold, and whether to contract stays the entity's decision.
 
 ### 6.3 Contract repository
 
@@ -299,18 +285,15 @@ export surface, or a git repository of signed PDFs. What the framework
 requires is that the reference resolves to a durable, addressable
 contract artifact for the negotiation instance being verified.
 
-### 6.4 Article 30 clause-shape rubric
+### 6.4 Reading the contract against Article 30
 
-`contractual_provisions_check` applies the operator's declared per-
-clause shape for the Article 30(2)/(3) closed clause set. The rubric
-fixes the clause vocabulary (service description, data-processing
-locations, exit-strategy obligations, audit rights, termination
-rights, sub-contracting conditions, service-level descriptions,
-insolvency and resolution provisions) and the per-clause criteria the
-check reads against. Article 30(3) additions (heightened clauses for
-critical-or-important-function contracts) are keyed off the criticality
-determination from the onboarding step so the same rubric handles both
-Art. 30(2) baseline and Art. 30(3) heightened contracts.
+`contractual provisions check` takes the contract read clause by
+clause as `__contract_clauses__`: a status for each Art. 30 clause id,
+`present`, `present_with_deviation` (with the deviation's reference)
+or `absent`. Reading the document and assigning those statuses is the
+operator's work, by a reviewer or a contract-analysis tool; the
+primitive holds the clause set to the Article and decides which
+clauses are required from the criticality the assessment determined.
 
 ### 6.5 Register sink
 
@@ -325,9 +308,10 @@ handed to the competent authority) sits downstream.
 
 ### 6.6 Runtime supply-chain-evidence source
 
-`periodic_review` reads the runtime supply-chain-evidence artifact
-set `playbook.supply_chain_security@v1` has emitted against
-`__provider_handle__` since the last invocation. The join key is the
+`periodic review` reads the verdicts
+`playbook.supply_chain_security@v1` has emitted on
+`__provider_handle__` since the last review, as
+`__runtime_supply_chain_evidence__`. The join key is the
 provider handle: because both playbooks share the same
 `provider.<id>@v<n>` vocabulary (F-CP-03 dependencies surface), no
 re-canonicalisation is needed. A `watch` or `confirmed_compromise`
@@ -336,21 +320,19 @@ join.
 
 ### 6.7 Exit-strategy discipline
 
-`exit_assessment` writes the emitted exit attestation into the
-operator's declared exit-strategy discipline surface — typically the
-same evidence store the register row lands in, plus (for critical-or-
-important-function providers) the operator's exit-plan surface where
-the transition-of-service documentation, alternative-provider
-identification, and contractual-termination artifacts sit. The
-framework declares the record shape; the operator's exit-plan surface
-consumes it as one input among several.
+`exit assessment` reads the entity's exit strategy for the
+arrangement as `__exit_strategy__`: the plan, when it was last tested
+and reviewed against the declared period, the alternatives, and the
+transition plan and contingency references. The attestation it emits
+lands in the operator's evidence store, typically beside the register
+row; the exit plan itself stays on the operator's exit-plan surface.
 
 ## 7. Regulatory anchors
 
 **DORA — Regulation (EU) 2022/2554.** The regulation prescribes the
 Chapter V ICT third-party risk management surface, the Article 28
 register-of-information obligation, the Article 30(2)/(3) closed
-clause set, and the Chapter IV supervisory posture the lifecycle
+clause set, and the competent authority's supervision the lifecycle
 discharges into. Inbound anchors live under `content/mappings/dora/`:
 
 - `content/mappings/dora/article-19-and-28.yaml` carries the
@@ -420,48 +402,20 @@ periodic submission to the competent authority.
 
 ## 8. Per-target hand-off
 
-The step outline above is the portable description all three
-compilers read against. n8n compiles it into a linear seven-node
-workflow (`manualTrigger` + five `set` nodes + `noOp`); Temporal
-compiles it into a workflow with five activity invocations chained
-by `await`; LangGraph compiles it into a `StateGraph` with seven
-nodes and unconditional-edge topology.
+All three compilers read the same bound steps. n8n compiles them into
+a linear workflow (`manualTrigger`, five Code nodes, `noOp`);
+Temporal into a workflow with five activities whose bodies call the
+primitives; LangGraph into a `StateGraph` whose five tools call them.
 
-### 8.1 n8n — Set nodes over the five-step lifecycle
+### 8.1 n8n — Code nodes over the five-step lifecycle
 
-`examples/n8n/dora_tpr_management/workflow.n8n.json` carries the
-CACAO topology as n8n nodes (one `manualTrigger`, five `set` nodes,
-one `noOp` terminal). Node ids preserve the CACAO step ids verbatim.
-Each action node emits a `n8n-nodes-base.set` carrying the CACAO
-I/O contract as editable assignment rows plus the `x_secops_ng`
-reference bundles.
-
-Operators bind the Set rows to their connectors:
-
-- `onboarding_risk_assessment` → the operator's critical-or-important-
-  function register and pre-contractual rubric (Function node applying
-  the four-axis rubric over the operator's declared threshold set; or
-  an HTTP Request node against a shared risk-scoring engine). Writes
-  `__criticality_determination__` and `__risk_assessment_ref__`.
-- `contractual_provisions_check` → the contract repository read plus
-  the Article 30 clause-shape rubric (Postgres / HTTP / S3 node against
-  the contract store, followed by a Function node applying the per-
-  clause check). Writes `__clause_check_ref__`.
-- `register_entry` → the register-row composer and sink (Function node
-  materialising the Article 28 register-row shape against Commission
-  Implementing Regulation (EU) 2024/2956, followed by a Postgres /
-  HTTP / S3 write node against the register sink). Writes
-  `__register_row_id__`.
-- `periodic_review` → the review-cadence reader plus the runtime
-  supply-chain-evidence join (HTTP Request node against the register
-  sink for the standing row, plus a Function node folding the runtime
-  supply-chain-evidence stream and the operator's material-change
-  declarations). Writes `__periodic_review_ref__`.
-- `exit_assessment` → the exit-attestation assembler and sink
-  (Function node materialising the Article 28(8) attestation record
-  against the operator's template, followed by a Postgres / HTTP /
-  S3 write node against the exit-attestation sink). Writes
-  `__exit_attestation_id__`.
+`examples/n8n/dora_tpr_management/workflow.n8n.json` carries one
+`manualTrigger`, five `n8n-nodes-base.code` nodes and a `noOp`
+terminal. Node ids preserve the CACAO step ids. Each Code node
+imports its primitive and binds the step's envelope to the call. The
+operator feeds the adapter inputs of § 5, decodes the JSON-list
+inputs, extracts the identifiers from each envelope, and connects the
+register and exit-attestation sinks.
 
 To regenerate the compiled workflow artifact from the repo root:
 
@@ -469,108 +423,38 @@ To regenerate the compiled workflow artifact from the repo root:
 ./examples/n8n/dora_tpr_management/regenerate.sh
 ```
 
-Equivalent direct invocation:
-
-```sh
-PYTHONPATH=. python -m tools.compile \
-    content/playbooks/dora_tpr_management/playbook.cacao.json \
-    --target n8n \
-    --out examples/n8n/dora_tpr_management/workflow.n8n.json
-```
-
-The byte-parity golden test under
-`tests/examples/dora_tpr_management/test_golden.py` reruns the same
-pipeline (across all three targets) and fails if the committed
-artifact drifts.
-
 ### 8.2 Temporal — activities over the five-step lifecycle
 
 `examples/temporal/dora_tpr_management/workflow.temporal.py` carries
-the CACAO topology as a Temporal workflow with one activity per action
-step. `__provider_handle__`, `__contract_ref__`, `__review_window__`,
-`__runtime_supply_chain_evidence_ref__`, and `__exit_trigger__` are
-threaded through the workflow signature as arguments — every activity
-reads against workflow-scoped inputs rather than worker-local state.
-A worker restart mid-workflow re-hydrates the same argument scope
-against Temporal's event-history replay contract, so a re-emission of
-the register row or the exit attestation produces byte-identical
-`__register_row_id__` / `__exit_attestation_id__` bytes.
-
-Operators bind the activity bodies to real connectors:
-
-- `onboarding_risk_assessment` — the rubric-application activity.
-  The reference binding reads the operator's critical-or-important-
-  function register, applies the four-axis rubric, stamps
-  `__criticality_determination__`, and closes the risk-assessment
-  block referenced by `__risk_assessment_ref__`.
-- `contractual_provisions_check` — the clause-presence activity.
-  Reads `__contract_ref__` from the contract repository, applies the
-  Article 30 clause-shape rubric, and closes the clause-check block.
-- `register_entry` — the register-row-composition activity. The
-  `__register_row_id__` derivation happens at the primitive layer —
-  the activity computes the hash and writes the row to the operator's
-  declared register sink.
-- `periodic_review` — the re-scoring activity. Time-boxed against
-  the operator's review deadline; a `watch` or `confirmed_compromise`
-  verdict from `__runtime_supply_chain_evidence_ref__` is a hard
-  signal onto the re-scored criticality bucket.
-- `exit_assessment` — the exit-attestation-emission activity. The
-  `__exit_attestation_id__` derivation happens at the primitive layer;
-  the activity computes the hash and writes the attestation to the
-  operator's declared exit-strategy discipline surface.
-
-To regenerate the compiled artifact from the repo root:
+one activity per action step; each activity body imports and calls
+its primitive. The workflow's `run` method still leaves control flow
+to the integrator, as it does for every playbook: it raises
+`NotImplementedError` until the integrator chains the activities and
+supplies the adapter inputs. `execution_id` and the two capture
+instants come from workflow inputs, not from the clock inside an
+activity, so a history replay re-derives the same identifiers.
 
 ```sh
 ./examples/temporal/dora_tpr_management/regenerate.sh
 ```
 
-The byte-parity golden test under
-`tests/examples/dora_tpr_management/test_golden.py` reruns the emitter
-and fails if the committed artifact drifts. Activity bodies remain
-`NotImplementedError` stubs by design in the shipped example; the
-operator supplies the bindings.
-
 ### 8.3 LangGraph — nodes and state over the five-step lifecycle
 
 `examples/langgraph/dora_tpr_management/graph_spec.json` carries the
-CACAO topology as a target-neutral GraphSpec (nodes, edges,
-conditional edges — the last being empty for this linear playbook);
-`state_bindings.py` emits the `TypedDict` state and the `@tool`-
-decorated action wrappers plus the agentic-extension hook.
-`__provider_handle__`, `__contract_ref__`, `__review_window__`,
-`__runtime_supply_chain_evidence_ref__`, and `__exit_trigger__` are
-expressed as state fields threaded through node bodies, so a
-checkpoint reload re-hydrates the same argument scope.
+topology as a target-neutral GraphSpec (no conditional edges for this
+linear playbook); `state_bindings.py` emits the `TypedDict` state and
+one `@tool` per action step whose body calls the primitive, plus the
+agentic-extension hook, which raises `NotImplementedError` until an
+integrator supplies one. An LLM-assisted reviewer attached there can
+supplement a step, for example by drafting the narrative around an
+assessment's findings; it does not replace the primitive's result.
 
-The GraphSpec `nodes` array carries only the five intermediate action
-step ids; start and end sentinels are pinned structurally via `entry`
-and `end_sentinel` (this is the LangGraph projection contract the
-G-03 parity test asserts against — the same canonical CACAO step
-space is present, in a different structural shape than n8n's node
-array).
-
-The audit-mirror sibling `_audit_mirror.py` (see
+The GraphSpec `nodes` array carries the five action step ids; start
+and end sentinels are pinned through `entry` and `end_sentinel`. The
+audit-mirror sibling `_audit_mirror.py` (see
 [`docs/observability/audit-mirror.md`](../observability/audit-mirror.md))
 carries the OTel-free durable audit trail on LangGraph runs where the
 operator has not wired an OTLP collector.
-
-Operators bind the tool bodies to real connectors:
-
-- `onboarding_risk_assessment` → rubric-application tool + optional
-  agentic-extension hook. The agentic extension is where an operator
-  running a LangGraph agent can invoke an LLM-assisted reviewer
-  against the risk-assessment block — e.g. to draft the natural-
-  language justification for a `supporting-critical` bucket
-  assignment under the operator's carry-criticality narrative — as a
-  supplement to the deterministic rubric application, not a
-  replacement.
-- `contractual_provisions_check` → clause-check tool.
-- `register_entry` → register-row-composition and sink tool.
-- `periodic_review` → re-scoring tool + runtime-drift-join tool.
-- `exit_assessment` → exit-attestation-emission and sink tool.
-
-To regenerate the compiled artifacts from the repo root:
 
 ```sh
 ./examples/langgraph/dora_tpr_management/regenerate.sh
@@ -595,12 +479,11 @@ byte-identical exit-attestation bytes.
 
 Concretely, across the three targets:
 
-- **n8n** — the register-row and exit-attestation emitters read
-  `execution_id` from the workflow-execution scope and `captured_at`
-  from `__captured_at__` threaded through the workflow. The
-  `artifact_id` derivation is authored in the emitter templates, not
-  in the target-specific Function nodes, so re-executions and n8n
-  version changes do not drift the hash.
+- **n8n** — the register-entry and exit-assessment Code nodes read
+  `execution_id` from `__execution_id__` and the instants from
+  `__register_captured_at__` and `__exit_captured_at__`. The
+  derivation is in the primitive, not in the node, so re-executions
+  and n8n version changes do not drift the hash.
 - **Temporal** — the register-entry and exit-assessment activities
   read `execution_id` as the Temporal workflow-run id and
   `captured_at` from a workflow-local timestamp threaded through the
@@ -612,7 +495,7 @@ Concretely, across the three targets:
   body. A checkpoint reload re-derives the identical hash.
 
 The reason for the target-agnostic anchor is regulatory, not
-stylistic. The Chapter IV supervisory posture is a posture about the
+stylistic. The supervisory posture is a posture about the
 *financial entity's register-of-information and exit-strategy
 discipline*, not about the *orchestrator that runs the workflow*. A
 financial entity that migrates from n8n to Temporal (or runs two
@@ -623,10 +506,11 @@ the drift-shape by construction.
 
 ## 10. Exporting results as supervisory-reporting evidence
 
-Under DORA Chapter IV, the financial entity is expected to hand its
-register of information to the competent authority on the ITS-fixed
-cadence, and to produce the current exit-strategy posture on
-supervisory-authority request. Fields on the emitted register row and
+Under DORA Art. 28(3) the financial entity makes the full register of
+information, or the sections asked for, available to the competent
+authority on request, reports at least yearly on new arrangements, and
+informs it in a timely manner of a planned arrangement on a critical or
+important function. Fields on the emitted register row and
 exit attestation are the supervisory-facing surface:
 
 - **`provider_handle`** (register row + exit attestation) — the
@@ -634,20 +518,18 @@ exit attestation are the supervisory-facing surface:
   this reference so the financial entity's response can be joined
   against the ITS-shape register aggregation submitted to the
   competent authority.
-- **`function_supported`** and **`criticality_determination`**
-  (register row) — the function the provider supports and the
-  criticality bucket. The supervisory reader learns, per arrangement:
-  what the provider does for the entity and where it sits on the
-  criticality axis.
-- **`clause_check_status`** (register row) — the roll-up over the
-  per-clause statuses (`complete` / `clause_incomplete`). The
-  competent authority reads this against the Article 30(2)/(3)
-  discharge posture.
-- **`exit_trigger`** and **`exit_attestation_id`** (exit attestation)
-  — the trigger under which exit was invoked and the content-
-  addressed identifier of the attestation. The competent authority
-  reads these against the Article 28(8) discharge for critical-or-
-  important-function providers.
+- **`function_supported`** and **`critical_or_important`** (register
+  row) — the function the provider supports and whether it is critical
+  or important, with `notify_competent_authority` carrying the duty to
+  inform the authority of a planned arrangement on such a function.
+- **`provisions_compliant`**, **`absent_clauses`** and
+  **`deviating_clauses`** (register row) — the Art. 30 check rolled
+  up: compliant only when no required clause is absent, deviations
+  listed either way.
+- **`exit_ready`**, **`gaps`**, **`exit_trigger`** and
+  **`attestation_id`** (exit attestation) — the Art. 28(8) readiness
+  and its gaps every cycle, the basis of an exit when one was invoked,
+  and the attestation's content-addressed identifier.
 
 The register row and the exit attestation are the audit-evident
 artifacts retained on the operator's evidence store. Wiring them into
@@ -719,16 +601,13 @@ cookbook context so a reader can situate the workflow:
   and retention posture are operator-owned. The framework describes
   the read/write contract and the per-record attribution invariant;
   it does not ship the store.
-- **The pre-contractual risk-assessment rubric and threshold
-  values.** The four axes are named (function criticality, sub-
-  outsourcing chain, data-location, concentration exposure) and the
-  four-bucket criticality vocabulary is pinned; the per-axis
-  threshold values are operator-owned and documented in the
-  operator's ICT risk management framework under Chapter II.
-- **The Article 30 clause-shape rubric.** The Article 30(2)/(3)
-  closed clause set is named; the per-clause-shape criteria are
-  operator-owned. The clause-presence check applies the rubric; it
-  does not author it.
+- **The decision to contract or to exit.** The assessment records
+  which preconditions block and which Art. 29 findings apply; the
+  review identifies termination grounds. Both decisions stay with the
+  entity's governance.
+- **Reading the contract.** The Art. 30 clause set is fixed by the
+  primitive; assigning each clause its status from the document is the
+  operator's reviewer or tool.
 - **The periodic-review cadence.** Article 28(1)(a) fixes the
   monitoring obligation; the operator's declared interval (typically
   quarterly for critical-function providers, annually for the
@@ -740,7 +619,7 @@ cookbook context so a reader can situate the workflow:
   downstream of the emitted exit attestation on the operator's exit-
   plan surface.
 - **The competent-authority submission channel.** Each national
-  competent authority under DORA publishes its own Chapter IV
+  competent authority under DORA publishes its own
   submission surface (per-authority form, per-authority reference-
   number allocation, per-authority channel of record). The framework
   produces the register row and the exit attestation; the entity

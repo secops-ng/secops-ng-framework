@@ -153,6 +153,11 @@ def _action_without_commands_steps() -> dict[str, dict]:
     Steps that carry ``x_secops_ng.core_body`` would compile to an n8n Code
     node rendering the primitive call (CORE-MECH-EMIT-N8N) rather than the
     Set-node uplift, so they are excluded from the Set-node contract checks.
+
+    Since the CORE-WIRE change all five action steps are bound and emit Code
+    nodes, so the Set-node checks are vacuous here. They are kept rather than
+    deleted: they start asserting the moment a step is unbound again. The
+    live check for the bound steps is ``test_core_body_steps_emit_code_nodes``.
     """
     raw = json.loads(SOURCE.read_text(encoding="utf-8"))
     return {
@@ -236,3 +241,37 @@ def test_only_end_step_emits_noop() -> None:
             f"node {node['id']!r} is a noOp but its CACAO step type is "
             f"{step_type!r}; only `end` steps may emit noOp post-uplift"
         )
+
+
+def test_core_body_steps_emit_code_nodes() -> None:
+    """Every bound step compiles to an n8n Code node that imports its
+    primitive and binds the declared ``out`` variable to the call.
+
+    Catches an emitter regression (a Set node, or a Code node that imports
+    the primitive without calling it), which byte-parity alone misses once a
+    careless regenerate bakes it into the golden. The count is asserted so a
+    broken selector cannot pass vacuously.
+    """
+    raw = json.loads(SOURCE.read_text(encoding="utf-8"))
+    steps = raw["workflow"]
+    nodes_by_id = _nodes_by_id()
+    bound = {sid: s for sid, s in steps.items() if (secops_extension(s) or {}).get("core_body")}
+    assert len(bound) == 5, f"expected all five action steps bound, found {len(bound)}"
+    for step_id, step in bound.items():
+        node = nodes_by_id[step_id]
+        assert node["type"] == "n8n-nodes-base.code", f"{step_id}: {node['type']}"
+        body = node["parameters"].get("pythonCode", "")
+        core = secops_extension(step)["core_body"]
+        module, _, fn = core["primitive"].rpartition(".")
+        assert f"from {module} import {fn}" in body, f"{step_id}: primitive not imported"
+        assert f"{core['out']} = {fn}(" in body, f"{step_id}: call not bound"
+
+
+def test_exit_assessment_runs_every_cycle() -> None:
+    """The topology stays linear: the exit assessment is on the only path, so
+    every cycle attests exit readiness, whether or not an exit is invoked."""
+    steps = json.loads(SOURCE.read_text(encoding="utf-8"))["workflow"]
+    assert not [s for s in steps.values() if s.get("type") == "if-condition"]
+    names = {s.get("name"): s for s in steps.values()}
+    assert steps[names["periodic review"]["on_completion"]] is names["exit assessment"]
+    assert steps[names["exit assessment"]["on_completion"]]["type"] == "end"
