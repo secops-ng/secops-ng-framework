@@ -23,7 +23,7 @@
     "alert_triage",
     "source-artifact"
   ],
-  "modified": "2026-07-27T00:00:00Z",
+  "modified": "2026-12-18T00:00:00Z",
   "name": "Alert triage",
   "playbook_extensions": {
     "extension-definition--4f4cc5db-ab05-5939-b7af-58a7082d081a": {
@@ -32,7 +32,7 @@
         "temporal",
         "langgraph"
       ],
-      "content_version": "1.0.0",
+      "content_version": "1.1.0",
       "control_refs": [
         "control.incident_handling_capability@v1",
         "control.incident_timeline_signals@v1",
@@ -108,7 +108,7 @@
       "type": "string"
     },
     "__close_record_key__": {
-      "description": "The same canonical fingerprint recomputed at suppress-and-close and stamped on the closure record, so a later alert with this fingerprint is attributable to this closure.",
+      "description": "The canonical suppression fingerprint computed at suppress-and-close and stamped on the closure record, so a later alert with this fingerprint is attributable to this closure.",
       "external": false,
       "type": "string"
     },
@@ -167,14 +167,24 @@
       "external": false,
       "type": "dictionary"
     },
-    "__seen_key__": {
-      "description": "Canonical suppression fingerprint computed at enrichment, checked against the suppression window to set __benign_or_seen__.",
-      "external": false,
-      "type": "string"
-    },
     "__subject_ref__": {
       "description": "Reference to the subject the detection fired on (principal, mailbox, service account). Fingerprint component; distinct from __asset_ref__ so a rule firing for one user across many hosts and one host across many users produce different keys.",
       "external": false,
+      "type": "string"
+    },
+    "__suppression_observation__": {
+      "description": "The operator's seen-store observation for this alert's canonical suppression fingerprint: {seen_key, prior_case: null | {case_ref, first_seen_at}, known_benign_rule_ref: null | string}. The operator derives seen_key with canonical_seen_key; the enrich step rejects an observation read for any other key.",
+      "external": true,
+      "type": "dictionary"
+    },
+    "__suppression_window_seconds__": {
+      "description": "The operator's suppression window in seconds, as a positive integer. A prior case first seen exactly this long ago is outside the window.",
+      "external": true,
+      "type": "integer"
+    },
+    "__triaged_at__": {
+      "description": "Runtime-context: ISO 8601 timezone-aware instant at which this alert is triaged. Supplied by the target runtime so the suppression check never reads a clock.",
+      "external": true,
       "type": "string"
     }
   },
@@ -220,11 +230,11 @@
       "agent": "group--9479ad47-df96-5a3c-831a-f668158e5b9e",
       "commands": [
         {
-          "command": "content.playbooks.alert_triage.primitives.suppression.canonical_seen_key",
+          "command": "content.playbooks.alert_triage.primitives.suppression.evaluate_suppression",
           "type": "secops-ng-primitive"
         }
       ],
-      "description": "Pull adjacent telemetry for the entities named in the alert (subject identity, source/destination, asset) so the prioritisation policy and suppression check have evidence beyond the alert envelope itself. The bound body derives the canonical seen-key for the suppression window; wider telemetry fan-out is an operator extension point.",
+      "description": "Pull adjacent telemetry for the entities named in the alert (subject identity, source/destination, asset) so the prioritisation policy and suppression check have evidence beyond the alert envelope itself. The bound body takes the operator's seen-store observation for this alert's canonical fingerprint and decides the suppression branch from it; wider telemetry fan-out is an operator extension point.",
       "name": "enrich with telemetry context",
       "on_completion": "if-condition--a1e47431-0000-4000-8000-000000000004",
       "out_args": [
@@ -240,10 +250,13 @@
               "asset_ref": "__asset_ref__",
               "classification": "__classification__",
               "detection_rule_id": "__detection_rule_id__",
-              "subject_ref": "__subject_ref__"
+              "evaluated_at": "__triaged_at__",
+              "subject_ref": "__subject_ref__",
+              "suppression_observation": "__suppression_observation__",
+              "window_seconds": "__suppression_window_seconds__"
             },
-            "out": "__seen_key__",
-            "primitive": "content.playbooks.alert_triage.primitives.suppression.canonical_seen_key"
+            "out": "__benign_or_seen__",
+            "primitive": "content.playbooks.alert_triage.primitives.suppression.evaluate_suppression"
           },
           "metric_refs": [
             "kpi.mttd@v1"

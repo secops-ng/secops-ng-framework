@@ -16,7 +16,7 @@ were real parameters — so a typo in a dotted path shipped as an
 ``ImportError`` inside committed worked examples, which is exactly what
 happened to ``alert_triage`` (8 bindings) and ``vuln_intake`` (2).
 
-## Six finding codes, all HARD
+## Six binding codes, all HARD
 
 Each is a defect the binding cannot execute past, with exactly one correct
 answer:
@@ -36,8 +36,22 @@ needed a content decision — declare a variable, or accept the value as
 runtime context. #866 settled both halves: Decision 1 fixed the
 runtime-context convention (ordinary ``playbook_variables`` with
 ``external: true``, #871), Decision 2 declared or rebound everything that
-remained, and the codes were promoted here as that issue prescribed. The
-SOFT tuple is kept (empty) so the severity partition stays explicit.
+remained, and the codes were promoted here as that issue prescribed.
+
+## One routing code, SOFT
+
+* ``unwritten_condition_variable`` — an ``if-condition``,
+  ``while-condition`` or ``switch-condition`` step routes on a ``__var__``
+  that no step's ``core_body.out`` writes and that is not declared
+  ``external: true``. The branch then depends on a value nothing in the
+  playbook produces, so the compiled workflow cannot take it on evidence.
+
+It is SOFT for the reason the three above once were: each instance needs
+a content decision (bind a primitive that returns the bare value, or
+declare the variable external), and #1089 found the pattern across the
+catalogue. The instances are pinned one by one in
+``tests/content/test_core_body_lint.py``, so a new one fails the suite and
+a fixed one has to be removed from the pin in the same change.
 
 Usage:
 
@@ -78,9 +92,17 @@ HARD = (
     "unknown_in_variable",
     "unknown_out_variable",
 )
-SOFT = ()
+SOFT = ("unwritten_condition_variable",)
 
 VAR_RE = re.compile(r"^__[a-z0-9_]+__$")
+VAR_TOKEN_RE = re.compile(r"__[a-z0-9_]+__")
+
+# CACAO step types that route, and the field carrying what they route on.
+_ROUTING_FIELDS = {
+    "if-condition": "condition",
+    "while-condition": "condition",
+    "switch-condition": "switch",
+}
 
 
 @dataclass(frozen=True)
@@ -211,6 +233,41 @@ def _ensure_importable(root: Path) -> None:
         sys.path.insert(0, resolved)
 
 
+def _check_routing(slug: str, playbook: dict, written: set[str]) -> list[Finding]:
+    """Flag routing steps whose variable nothing writes.
+
+    ``written`` is every ``core_body.out`` in the playbook. A variable
+    declared ``external: true`` is supplied by the operator or the runtime
+    and needs no writer.
+    """
+    variables = playbook.get("playbook_variables") or {}
+    out: list[Finding] = []
+    for step in (playbook.get("workflow") or {}).values():
+        if not isinstance(step, dict):
+            continue
+        field = _ROUTING_FIELDS.get(step.get("type") or "")
+        if not field:
+            continue
+        for var in VAR_TOKEN_RE.findall(str(step.get(field) or "")):
+            declared = variables.get(var)
+            if var in written:
+                continue
+            if isinstance(declared, dict) and declared.get("external") is True:
+                continue
+            out.append(
+                Finding(
+                    slug,
+                    step.get("name") or "?",
+                    "unwritten_condition_variable",
+                    "SOFT",
+                    f"{var}: the {step.get('type')} routes on it, but no step's "
+                    f"core_body writes it and it is not declared external. Bind "
+                    f"a primitive whose 'out' is {var}, or declare it external.",
+                )
+            )
+    return out
+
+
 def check(root: Path) -> tuple[list[Finding], dict]:
     _ensure_importable(root)
     # Imported here, not at module top: only now is ``root`` importable, and
@@ -229,6 +286,7 @@ def check(root: Path) -> tuple[list[Finding], dict]:
             continue
         playbook = _load(source)
         declared = set(playbook.get("playbook_variables") or {})
+        written: set[str] = set()
         for step in (playbook.get("workflow") or {}).values():
             if not isinstance(step, dict):
                 continue
@@ -236,9 +294,12 @@ def check(root: Path) -> tuple[list[Finding], dict]:
             if not isinstance(core_body, dict) or not core_body.get("primitive"):
                 continue
             bindings += 1
+            if isinstance(core_body.get("out"), str):
+                written.add(core_body["out"])
             findings.extend(
                 _check_binding(slug, step.get("name") or "?", core_body, declared)
             )
+        findings.extend(_check_routing(slug, playbook, written))
     summary = {
         "playbooks": len(slugs),
         "bindings": bindings,

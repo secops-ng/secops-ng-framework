@@ -62,9 +62,12 @@ from .response import (
 from .signatures import signature_schema
 from .suppression import (
     SeenRecord,
+    StaleSuppressionObservationError,
+    SuppressionObservationError,
     SuppressionVerdict,
     SuppressionWindow,
     canonical_seen_key,
+    evaluate_suppression,
 )
 
 __all__ = [
@@ -88,10 +91,13 @@ __all__ = [
     "ReviewTier",
     "SUPPORTED_SHAPES",
     "SeenRecord",
+    "StaleSuppressionObservationError",
+    "SuppressionObservationError",
     "SuppressionVerdict",
     "SuppressionWindow",
     "canonical_seen_key",
     "escalation_route",
+    "evaluate_suppression",
     "log_and_close",
     "notify_on_call",
     "prioritise",

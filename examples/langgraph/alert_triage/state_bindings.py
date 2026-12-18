@@ -52,7 +52,7 @@ class PlaybookAlertTriageV1State(TypedDict, total=False):
     # Detection classification carried on the validated payload (rule taxonomy label, e.g. credential_access). Fingerprint component; suppression must not collapse different classifications that share a rule id.
     classification: str
     # playbook_variable: __close_record_key__
-    # The same canonical fingerprint recomputed at suppress-and-close and stamped on the closure record, so a later alert with this fingerprint is attributable to this closure.
+    # The canonical suppression fingerprint computed at suppress-and-close and stamped on the closure record, so a later alert with this fingerprint is attributable to this closure.
     close_record_key: str
     # playbook_variable: __closure_record__
     # Closure record (ClosureRecord) for the p4 branch: the logged informational close, keyed for later suppression attribution.
@@ -87,12 +87,18 @@ class PlaybookAlertTriageV1State(TypedDict, total=False):
     # playbook_variable: __review_queue_directive__
     # Review-queue directive (ReviewQueueDirective) for the p3 branch.
     review_queue_directive: dict[str, object]
-    # playbook_variable: __seen_key__
-    # Canonical suppression fingerprint computed at enrichment, checked against the suppression window to set __benign_or_seen__.
-    seen_key: str
     # playbook_variable: __subject_ref__
     # Reference to the subject the detection fired on (principal, mailbox, service account). Fingerprint component; distinct from __asset_ref__ so a rule firing for one user across many hosts and one host across many users produce different keys.
     subject_ref: str
+    # playbook_variable: __suppression_observation__
+    # The operator's seen-store observation for this alert's canonical suppression fingerprint: {seen_key, prior_case: null | {case_ref, first_seen_at}, known_benign_rule_ref: null | string}. The operator derives seen_key with canonical_seen_key; the enrich step rejects an observation read for any other key.
+    suppression_observation: dict[str, object]
+    # playbook_variable: __suppression_window_seconds__
+    # The operator's suppression window in seconds, as a positive integer. A prior case first seen exactly this long ago is outside the window.
+    suppression_window_seconds: int
+    # playbook_variable: __triaged_at__
+    # Runtime-context: ISO 8601 timezone-aware instant at which this alert is triaged. Supplied by the target runtime so the suppression check never reads a clock.
+    triaged_at: str
     # bookkeeping
     # Per-step status map keyed by CACAO step_id. Conventional values: 'pending', 'running', 'ok', 'failed', 'awaiting-human'. The graph builder writes here; conditional-edge routers read it.
     step_status: dict[str, str]
@@ -122,7 +128,7 @@ async def ingest_typed_alert_payload(alert_id: str, alert_source_shape: str) -> 
 
 @tool
 async def enrich_with_telemetry_context() -> bool:
-    """Pull adjacent telemetry for the entities named in the alert (subject identity, source/destination, asset) so the prioritisation policy and suppression check have evidence beyond the alert envelope itself. The bound body derives the canonical seen-key for the suppression window; wider telemetry fan-out is an operator extension point.
+    """Pull adjacent telemetry for the entities named in the alert (subject identity, source/destination, asset) so the prioritisation policy and suppression check have evidence beyond the alert envelope itself. The bound body takes the operator's seen-store observation for this alert's canonical fingerprint and decides the suppression branch from it; wider telemetry fan-out is an operator extension point.
 
     CACAO step_id : action--a1e47431-0000-4000-8000-000000000003
     CACAO type    : action
@@ -134,8 +140,8 @@ async def enrich_with_telemetry_context() -> bool:
         AuditTrail.current().append(
             AuditRecord(span_name='tool.action--a1e47431-0000-4000-8000-000000000003', attributes={'secops_ng.playbook.id': 'playbook--a1e47431-0000-4000-8000-000000000000', 'secops_ng.step.id': 'action--a1e47431-0000-4000-8000-000000000003', 'secops_ng.step.name': 'enrich with telemetry context', 'secops_ng.tool.name': 'enrich_with_telemetry_context', 'secops_ng.workflow.run_id': ''})
         )
-        from content.playbooks.alert_triage.primitives.suppression import canonical_seen_key
-        __seen_key__ = canonical_seen_key(asset_ref=__asset_ref__, classification=__classification__, detection_rule_id=__detection_rule_id__, subject_ref=__subject_ref__)
+        from content.playbooks.alert_triage.primitives.suppression import evaluate_suppression
+        __benign_or_seen__ = evaluate_suppression(asset_ref=__asset_ref__, classification=__classification__, detection_rule_id=__detection_rule_id__, evaluated_at=__triaged_at__, subject_ref=__subject_ref__, suppression_observation=__suppression_observation__, window_seconds=__suppression_window_seconds__)
 
 @tool
 async def suppress_and_close() -> None:

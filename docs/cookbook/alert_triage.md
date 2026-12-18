@@ -31,7 +31,7 @@ content/playbooks/
     ├── payloads/                    # Pydantic v2 alert envelope models (two source shapes)
     └── primitives/
         ├── payloads.py              # validate_alert_payload (push / pull dispatch)
-        ├── suppression.py           # canonical_seen_key + SuppressionWindow
+        ├── suppression.py           # evaluate_suppression, canonical_seen_key, SuppressionWindow
         ├── prioritisation.py        # prioritise(detection, asset, suppression) → PriorityVerdict
         ├── response.py              # escalation_route + notify_on_call + route_to_review_queue
         └── signatures.py            # DSPy signature schema for free-text fields only
@@ -60,7 +60,7 @@ is `stable` at `content_version` 1.0.0 under the Maturity ladder.
 | Step suffix       | Step                                                | `core_body` binding                                            | Status   |
 |-------------------|-----------------------------------------------------|----------------------------------------------------------------|----------|
 | `…000002`         | ingest typed alert payload                          | `primitives.payloads.validate_alert_payload`                   | bound    |
-| `…000003`         | enrich with telemetry context                       | `primitives.suppression.canonical_seen_key`                    | bound    |
+| `…000003`         | enrich with telemetry context                       | `primitives.suppression.evaluate_suppression`                  | bound    |
 | `…000004`         | benign or already-seen? (if-condition)              | edge wiring only — no body                                     | n/a      |
 | `…000005`         | suppress and close                                  | `primitives.suppression.canonical_seen_key`                    | bound    |
 | `…000006`         | classify and prioritise (deterministic policy)      | `primitives.prioritisation.prioritise`                         | bound    |
@@ -96,12 +96,27 @@ The seven bindings exercised today:
     `PayloadValidationError` so an operator's connector wiring sees
     the seam.
 
+`evaluate_suppression(detection_rule_id, subject_ref, asset_ref, classification, suppression_observation, window_seconds, evaluated_at) -> bool`
+:   The enrich step decides the suppression branch. It writes
+    `__benign_or_seen__`, the variable the `if-condition` routes on.
+    The operator reads the seen store for the alert's seen-key and
+    passes the result in as `__suppression_observation__`:
+    `{seen_key, prior_case: null | {case_ref, first_seen_at},
+    known_benign_rule_ref: null | string}`. An observation read for a
+    different key raises `StaleSuppressionObservationError`. The window
+    comes from `__suppression_window_seconds__` and the clock from
+    `__triaged_at__`, so the primitive reads neither a store nor a
+    clock. Writing the seen record after a case opens stays with the
+    operator.
+
 `canonical_seen_key(detection_rule_id, subject_ref, asset_ref, classification) -> str`
-:   The enrich and suppress steps derive the same seen-key shape from
-    the four canonical axes. The `SuppressionWindow` helper carries
-    the sliding-window membership check; two re-fires of the same
-    alert inside the window collapse onto one case. Operators who
-    diverge on the seen-key shape fork `suppression.py`.
+:   The seen-key shape, derived from the four canonical axes. The
+    operator calls it to key the seen-store lookup, `evaluate_suppression`
+    calls it to check the observation, and the suppress step calls it
+    to stamp the closure. The `SuppressionWindow` helper carries the
+    sliding-window membership check; two re-fires of the same alert
+    inside the window collapse onto one case. Operators who diverge on
+    the seen-key shape fork `suppression.py`.
 
 `prioritise(detection_class, detection_severity, context, correlates_open_case) -> PriorityVerdict`
 :   The classify step produces a single normalised priority verdict
