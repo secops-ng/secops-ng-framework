@@ -58,19 +58,16 @@ chain with no conditional branching at the workflow layer. Six
 GraphSpec nodes, one per CACAO step:
 
 1. `nis2_self_assessment_start` — entry point matching the CACAO
-   `start` step. Carries the workflow-scope variable
-   (`__assessment_window__`) the operator's scheduler, on-demand
-   attestation trigger, or supervisory-authority request supplies.
-2. `collect clause evidence` — collect evidence from the operator's
-   evidence store keyed on the ten Article 21(2)(a–j) sub-clause
-   atoms.
-3. `map evidence to clauses` — bind each collected evidence record
-   to the sub-clause it discharges plus the originating playbook slug
-   under the SecOps-NG content-model overlay.
-4. `score per-clause coverage` — score each of the ten sub-clauses
-   against the operator's documented coverage rubric.
-5. `report attestation` — assemble the durable per-clause attestation
-   artifact plus the whole-Article roll-up verdict.
+   `start` step. The workflow-scope variables (the window, the
+   trigger, the adapter inputs) are state fields.
+2. `collect clause evidence` — tool calling
+   `collection.collect_clause_evidence`; emits `__evidence_set__`.
+3. `map evidence to clauses` — tool calling
+   `mapping.map_evidence_to_clauses`; emits `__clause_mapping__`.
+4. `score per-clause coverage` — tool calling
+   `scoring.score_clause_coverage`; emits `__clause_scoring__`.
+5. `report attestation` — tool calling
+   `attestation.compose_attestation`; emits `__attestation__`.
 6. `nis2_self_assessment_end` — end sentinel.
 
 Because the playbook is linear, the emitted GraphSpec has no
@@ -83,10 +80,12 @@ branch.
 
 ## What this example deliberately doesn't do
 
-- It does not execute the graph. The `@tool` bodies raise
-  `NotImplementedError`; integrators wire them to their own runtime
-  (evidence-store adapter, coverage rubric, attestation artifact
-  template).
+- It does not fetch its inputs or store its output. Each `@tool` body
+  calls its step's primitive, but the evidence records, atom index,
+  freshness thresholds and exceptions come from the integrator's
+  connectors, and the attestation goes to the integrator's sink. The
+  agentic-extension hook still raises `NotImplementedError` until an
+  LLM is wired.
 - It does not ship operator credentials, endpoints, or environment.
   Secrets stay with the operator.
 - It does not pick an LLM provider for the agentic-extension hook.

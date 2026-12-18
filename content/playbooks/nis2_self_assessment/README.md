@@ -1,6 +1,6 @@
 # nis2_self_assessment
 
-CACAO v2 SKELETON playbook operationalising the operator-side
+CACAO v2 playbook operationalising the operator-side
 **NIS2 Article 21 self-assessment report** an essential or important
 entity produces to demonstrate coverage of the ten Article 21(2)(a–j)
 cybersecurity risk-management measures in a single dated attestation
@@ -15,18 +15,23 @@ snapshots on an evaluation-window cadence): this playbook is the
 cadence they document, keyed on the ten sub-clause atoms rather than
 the per-playbook fan-out.
 
-Status: **CORE-PRIM**. Each of the four action steps has a deterministic
-primitive under `primitives/`; the steps are not bound to them yet. See
-Status below.
+Status: **`stable`**. All four action steps are bound to deterministic
+primitives under `primitives/` and compile to the three reference
+targets. See Status below.
 
 ## Status
 
-`maturity: experimental`. All four action steps have a deterministic
-primitive under `primitives/`, each executed directly by
-`tests/playbooks/nis2_self_assessment/test_primitives.py`. The steps do
-not bind them yet: binding them through `core_body`, regenerating the
-three reference targets and recomputing the graduation checklist is the
-wire, the next stage.
+`maturity: stable`, `content_version: 1.0.0`. Every action step binds a
+deterministic primitive under `primitives/` through `core_body` and
+carries its `secops-ng-primitive` command, so the three reference
+targets emit a call to it rather than a placeholder. Each primitive is
+executed directly by
+`tests/playbooks/nis2_self_assessment/test_primitives.py`, and the
+attestation it emits is checked against
+[`schemas/evidence/nis2-self-assessment.schema.json`](../../../schemas/evidence/nis2-self-assessment.schema.json)
+across all four verdicts. The graduation checklist (`catalog.py`) reads
+four of four steps bound, no placeholder bodies, no blank predicates,
+no schema errors.
 
 | Step | Primitive |
 |---|---|
@@ -71,12 +76,38 @@ Decisions the primitives fix, each against the text of Directive (EU)
   evidence, the records outside the window and the excluded earlier
   attestations beside the verdict.
 
-Owed to the wire: the step descriptions name a
-`schemas/evidence/nis2-self-assessment.schema.json` for the attestation
-record, which does not exist yet; the wire lands it from the record
-`compose_attestation` emits. Where the target bodies get the atom index
-and the overlay refs (read from the corpus when the playbook is
-compiled, or supplied by the operator) is also the wire's decision.
+The wire fixes two more:
+
+- **The atom index comes from the corpus, through the adapter.** The
+  map step reads `__atom_index__`, which the operator's adapter builds
+  from the parsed `content/mappings/nis2/*.yaml` documents with
+  `primitives.mapping.atom_index_from_mappings`. The playbook does not
+  freeze a copy, which would drift from the corpus with every mapping
+  change; a truncated or stale index that lacks one of the playbook's
+  own ten atoms is refused by the step. The producing playbooks'
+  control, telemetry and metric refs (`__playbook_overlays__`) are
+  optional and operator-supplied the same way.
+- **The attestation has a schema.**
+  `schemas/evidence/nis2-self-assessment.schema.json` types the record
+  `compose_attestation` returns, unchanged. Its identifier is SHA-256 of
+  the workflow id, execution id and capture instant joined by U+001F, so
+  the three targets derive the same value.
+
+The wire binds them:
+
+| Step | Primitive | Reads | Emits |
+|---|---|---|---|
+| collect clause evidence | `collection.collect_clause_evidence` | the window and its bounds, the trigger and its request, the evidence store's records, `__collected_at__` | `__evidence_set__` |
+| map evidence to clauses | `mapping.map_evidence_to_clauses` | `__evidence_set__`, `__atom_index__`, `__playbook_overlays__` | `__clause_mapping__` |
+| score per-clause coverage | `scoring.score_clause_coverage` | `__clause_mapping__`, `__freshness_days__`, `__exceptions__`, `__deadline_missed__`, `__scored_at__` | `__clause_scoring__` |
+| report attestation | `attestation.compose_attestation` | the three envelopes, `__workflow_id__`, `__execution_id__`, `__attestation_captured_at__` | `__attestation__` |
+
+Lists (`__evidence_records__`, `__atom_index__`, `__exceptions__`)
+travel as JSON strings, since CACAO has no list type. Each envelope's
+identifier (`__evidence_set_id__`, `__mapping_id__`, `__scoring_id__`,
+`__attestation_id__`) is extracted from it. Each step has its own
+instant, so the collection, the scoring and the attestation are dated
+separately.
 
 ## Contents
 
@@ -84,42 +115,42 @@ compiled, or supplied by the operator) is also the wire's decision.
   (`playbook.nis2_self_assessment@v1`), authored as JSON per the
   finalisation-marker convention (`.cacao.json` or `.cacao.yaml`
   both counted as finalised).
+- `primitives/` — the four step primitives and
+  `atom_index_from_mappings`.
 - `mappings.yaml` — outbound cross-references to the OSCAL controls,
   MITRE D3FEND techniques, OCSF event classes, and EU regulatory
-  clauses this playbook operationalises. The SKELETON overlay pins
-  all ten Art. 21(2)(a–j) sub-clause atoms as outbound backlinks,
-  the OSCAL CA-2 (Control Assessments) and CA-7 (Continuous
-  Monitoring) anchors, and the D3-OAM D3FEND anchor on the
-  score-per-clause-coverage step.
+  clauses this playbook operationalises: all ten Art. 21(2)(a–j)
+  sub-clause atoms as outbound backlinks, the OSCAL CA-2 (Control
+  Assessments) and CA-7 (Continuous Monitoring) anchors, and the
+  D3-OAM D3FEND anchor on the score-per-clause-coverage step.
 
 ## Compile targets
 
-`compile_targets` declares `[n8n, temporal, langgraph]`. Emitted
-artifacts under `examples/{n8n,temporal,langgraph}/nis2_self_assessment/`
-land in a follow-on CORE-FANOUT card once the per-clause evidence-
-collection primitive, the mapping primitive, the coverage-scoring
-rubric, and the attestation-emission primitive are populated.
+`compile_targets` declares `[n8n, temporal, langgraph]`. The reference
+outputs live under
+`examples/{n8n,temporal,langgraph}/nis2_self_assessment/`; each
+`regenerate.sh` rebuilds its target from this playbook. Every action
+step compiles to a call to its primitive (an n8n Code node, a Temporal
+activity body, a LangGraph tool body). Compiler output is a reference
+the operator adapts, not a deployment.
 
 ## Step outline
 
-1. **collect_clause_evidence** — read the operator's evidence store
-   for the current self-assessment window and pull every evidence
-   record whose producing playbook is one of the playbooks the ten
-   Art. 21(2)(a–j) sub-clauses anchor against. Sets
-   `__clause_atoms__` (fixed ten-atom set nis2:art-21-2-a … -j) and
-   `__evidence_set_id__`.
-2. **map_evidence_to_clauses** — bind each evidence record to (i)
-   the sub-clause atom it discharges, (ii) the playbook slug that
-   produced it, and (iii) the SecOps-NG content-model overlay refs
-   (control, telemetry, metric) that carry across from the
-   producing playbook. Records `__clause_mapping__`.
-3. **score_per_clause_coverage** — score each of the ten sub-clauses
-   against the operator's documented coverage rubric
-   (present-and-current / present-but-stale / absent-with-declared-
-   exception / absent-uncovered). Records `__clause_scoring__`.
-4. **report_attestation** — compose the dated JSON-native NIS2
-   Art. 21 self-assessment attestation record and publish it to
-   the operator's evidence store. Sets `__attestation_id__`.
+1. **collect clause evidence** — compose the evidence set for the
+   window: the reason for the run, the fixed ten atoms, and every
+   attributed record captured inside the window. Records outside the
+   window and this playbook's own earlier attestations are excluded
+   and listed. Emits `__evidence_set__`.
+2. **map evidence to clauses** — bind each record to every Art. 21(2)
+   point whose atoms name its producing playbook; enumerate all ten
+   points; keep unbound records. Emits `__clause_mapping__`.
+3. **score per-clause coverage** — one bucket per point:
+   `present_and_current`, `present_but_stale`,
+   `absent_with_declared_exception`, `absent_uncovered`, or
+   `unscored` when the deadline was missed. Emits
+   `__clause_scoring__`.
+4. **report attestation** — compose the dated attestation with its
+   whole-Article verdict. Emits `__attestation__`.
 
 ## Regulatory anchors
 
@@ -142,31 +173,26 @@ axes are recorded as reviewed skips in the respective
 
 ## Operator integration notes
 
-The SKELETON declares the following adapter-bound surfaces the
-operator wires; the CORE card lands the reference bindings:
+The playbook decides; the operator's adapters supply the inputs and
+take the record away:
 
-- **Evidence store** — the operator's declared, addressable
-  evidence repository the collect step reads against for the
-  current self-assessment window (per-playbook evidence stream
-  attribution required so each record can be joined to a producing
-  playbook slug).
-- **Coverage rubric** — the operator's documented four-bucket
-  coverage rubric (present-and-current / present-but-stale /
-  absent-with-declared-exception / absent-uncovered) plus the
-  per-clause freshness threshold that separates present-and-current
-  from present-but-stale.
-- **Declared-exception register** — the operator's dated register
-  of Art. 21(2)(a) risk-analysis exceptions naming the compensating
-  measure for each clause the operator has consciously chosen not
-  to discharge with an evidence-producing playbook.
-- **Self-assessment cadence** — the operator's documented cadence
-  the `__assessment_window__` external variable names against
-  (scheduled-cadence, on-demand attestation, supervisory-authority
-  request). The playbook does not itself schedule the cadence.
-- **Attestation sink** — the operator's evidence store the dated
-  attestation record is published to at the report step, with the
-  content-addressed filename derived from the artifact_id
-  `SHA-256(workflow_id|execution_id|captured_at)`.
+- **Evidence store** — returns the window's records for
+  `__evidence_records__`, each attributed to the stable id of the
+  playbook that produced it. An unattributed record is refused.
+- **Atom index** — built from the corpus's `content/mappings/nis2/`
+  documents with `atom_index_from_mappings` and passed as
+  `__atom_index__`; rebuild it when the corpus changes.
+- **Coverage rubric** — the operator's freshness threshold in days for
+  each of the ten points (`__freshness_days__`).
+- **Declared-exception register** — the operator's dated exceptions
+  under its Art. 21(2)(a) risk-analysis policy, each naming its
+  compensating measure (`__exceptions__`).
+- **Self-assessment cadence** — NIS2 sets none, so the operator
+  documents one; `__trigger__` says whether a run follows it, was asked
+  for, or answers a competent authority. The playbook does not schedule
+  the cadence.
+- **Attestation sink** — stores `__attestation__` as emitted, keyed on
+  `attestation_id`.
 
 ## Sources
 

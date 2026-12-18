@@ -162,8 +162,11 @@ def _action_without_commands_steps() -> dict[str, dict]:
     Steps that carry ``x_secops_ng.core_body`` compile to an n8n Code node
     rendering the primitive call rather than the Set-node uplift that
     surfaces the CACAO contract verbatim — the primitive call is the
-    contract. ``nis2_self_assessment`` has no CORE-bound steps, so every
-    action step falls into the Set-node uplift bucket.
+    contract. Since the CORE-WIRE change all four action steps of
+    ``nis2_self_assessment`` are bound, so this bucket is empty and the
+    Set-node checks below are vacuous. They are kept: they start asserting
+    the moment a step is unbound again. The live check for the bound steps
+    is ``test_core_body_steps_emit_code_nodes``.
     """
     raw = json.loads(SOURCE.read_text(encoding="utf-8"))
     return {
@@ -183,9 +186,7 @@ def _nodes_by_id() -> dict[str, dict]:
 def test_action_without_commands_steps_emit_set_nodes() -> None:
     """No `noOp` placeholders left for steps that should carry intent."""
     nodes_by_id = _nodes_by_id()
-    steps = _action_without_commands_steps()
-    assert steps, "expected at least one action step in nis2_self_assessment"
-    for step_id in steps:
+    for step_id in _action_without_commands_steps():
         node = nodes_by_id[step_id]
         assert node["type"] == "n8n-nodes-base.set", (
             f"step {step_id!r} is an action-without-commands and must emit "
@@ -247,3 +248,27 @@ def test_only_end_step_emits_noop() -> None:
             f"node {node['id']!r} is a noOp but its CACAO step type is "
             f"{step_type!r}; only `end` steps may emit noOp post-uplift"
         )
+
+
+def test_core_body_steps_emit_code_nodes() -> None:
+    """Every bound step compiles to an n8n Code node that imports its
+    primitive and binds the declared ``out`` variable to the call.
+
+    Catches an emitter regression (a Set node, or a Code node that imports
+    the primitive without calling it), which byte-parity alone misses once a
+    careless regenerate bakes it into the golden. The count is asserted so a
+    broken selector cannot pass vacuously.
+    """
+    steps = json.loads(SOURCE.read_text(encoding="utf-8"))["workflow"]
+    nodes_by_id = _nodes_by_id()
+    bound = {sid: s for sid, s in steps.items() if (secops_extension(s) or {}).get("core_body")}
+    actions = [sid for sid, s in steps.items() if s.get("type") == "action"]
+    assert sorted(bound) == sorted(actions) and len(bound) == 4, sorted(bound)
+    for step_id, step in bound.items():
+        node = nodes_by_id[step_id]
+        assert node["type"] == "n8n-nodes-base.code", f"{step_id}: {node['type']}"
+        body = node["parameters"].get("pythonCode", "")
+        core = secops_extension(step)["core_body"]
+        module, _, fn = core["primitive"].rpartition(".")
+        assert f"from {module} import {fn}" in body, f"{step_id}: primitive not imported"
+        assert f"{core['out']} = {fn}(" in body, f"{step_id}: call not bound"
