@@ -7,10 +7,12 @@ it, and the refusals at the JSON-native boundary.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
 import yaml
+from jsonschema import Draft202012Validator
 
 from content.playbooks.nis2_self_assessment.primitives import (
     BUCKETS,
@@ -22,6 +24,7 @@ from content.playbooks.nis2_self_assessment.primitives import (
     InvalidClauseMappingError,
     InvalidCoverageScoringError,
     InvalidEvidenceCollectionError,
+    atom_index_from_mappings,
     collect_clause_evidence,
     compose_attestation,
     map_evidence_to_clauses,
@@ -221,23 +224,44 @@ def test_mapping_refusals():
         mapping(overlays={"posture": dict.fromkeys(OVERLAY_KEYS, [])})
 
 
+def corpus_index() -> list:
+    paths = sorted((REPO_ROOT / "content" / "mappings" / "nis2").glob("*.yaml"))
+    return atom_index_from_mappings([yaml.safe_load(p.read_text()) for p in paths])
+
+
 def test_the_corpus_atom_index_carries_the_playbooks_own_atoms():
-    index = []
-    for path in sorted((REPO_ROOT / "content" / "mappings" / "nis2").glob("*.yaml")):
-        doc = yaml.safe_load(path.read_text()) or {}
-        for entry in doc.get("entries", []) if isinstance(doc, dict) else []:
-            index.append(
-                {
-                    "atom_id": entry["id"],
-                    "article": str(entry["regulation"]["article"]),
-                    "playbook_refs": entry.get("playbook_refs") or [],
-                }
-            )
+    index = corpus_index()
     producers = sorted({p for a in index for p in a["playbook_refs"]} - {SELF})
     records = [rec(f"ev:{i}", p) for i, p in enumerate(producers)] + [rec("ev:own", SELF)]
     mp = map_evidence_to_clauses(collect(records=records), index, {})
     # every point has an atom and a playbook other than this one to evidence it
     assert all(c["evidence"] for c in mp["clauses"])
+
+
+def test_the_atom_index_builder():
+    docs = [
+        {"entries": [{"id": "nis2:b", "regulation": {"article": "21(2)(b)"}}]},
+        None,
+        {"framework": "nis2"},
+        {
+            "entries": [
+                {
+                    "id": "nis2:a",
+                    "regulation": {"article": "21(2)(a)"},
+                    "playbook_refs": [POSTURE],
+                }
+            ]
+        },
+    ]
+    assert atom_index_from_mappings(docs) == [
+        {"atom_id": "nis2:a", "article": "21(2)(a)", "playbook_refs": [POSTURE]},
+        {"atom_id": "nis2:b", "article": "21(2)(b)", "playbook_refs": []},
+    ]
+    assert atom_index_from_mappings(list(reversed(docs))) == atom_index_from_mappings(docs)
+    with pytest.raises(InvalidClauseMappingError, match="regulation"):
+        atom_index_from_mappings([{"entries": [{"id": "nis2:x"}]}])
+    with pytest.raises(InvalidClauseMappingError, match="must be a list"):
+        atom_index_from_mappings({"entries": []})
 
 
 # --- scoring
@@ -335,6 +359,37 @@ def test_the_verdicts():
     es = collect(records=[])
     mp = mapping(es, atoms)
     assert attest(es, mp, score(mp, exceptions=[exc("a")]))["verdict"] == "uncovered"
+
+
+def test_every_attestation_conforms_to_the_evidence_schema():
+    schema = json.loads(
+        (REPO_ROOT / "schemas" / "evidence" / "nis2-self-assessment.schema.json").read_text()
+    )
+    Draft202012Validator.check_schema(schema)
+    v = Draft202012Validator(schema)
+    every = [rec(f"ev:{c}", f"playbook.p{c}@v1") for c in CLAUSES]
+    atoms = [
+        {"atom_id": a, "article": f"21(2)({c})", "playbook_refs": [f"playbook.p{c}@v1"]}
+        for c, a in zip(CLAUSES, CLAUSE_ATOMS, strict=True)
+    ]
+    full, most = collect(records=every), collect(records=every[1:])
+    gaps = collect(
+        records=RECORDS + [rec("ev:old", POSTURE, "2025-01-01T00:00:00Z"), rec("ev:own", SELF)],
+        trigger="supervisory_request",
+        trigger_ref="req:authority-2027-01",
+    )
+    outs = [
+        attest(full, mapping(full, atoms)),
+        attest(gaps),
+        attest(most, mapping(most, atoms), score(mapping(most, atoms), exceptions=[exc("a")])),
+        attest(gaps, sc=score(mapping(gaps), missed=True)),
+        attest(collect(records=[])),
+    ]
+    assert {o["verdict"] for o in outs} == set(VERDICTS)
+    for out in outs:
+        errors = [e.message for e in v.iter_errors(out)]
+        assert not errors, errors
+    assert gaps["excluded_outside_window"] and gaps["excluded_own_attestations"]
 
 
 def test_the_attestation_checks_its_joins():

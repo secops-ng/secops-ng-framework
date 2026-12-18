@@ -17,6 +17,10 @@ corpus's NIS2 mapping atoms.
   an empty point rather than a missing one.
 * **Unbound evidence is kept.** A record whose playbook no Art. 21(2) atom
   names is listed as unbound, not dropped.
+* **The index comes from the corpus.** :func:`atom_index_from_mappings`
+  builds it from the parsed ``content/mappings/nis2/*.yaml`` documents, so
+  the operator's adapter supplies the corpus as it stands rather than the
+  playbook freezing a copy that drifts from it.
 * **The overlay rides along.** Where the operator supplies a producing
   playbook's content-model refs (control, telemetry, metric), each of its
   records carries them; a record whose playbook has none carries ``None``.
@@ -40,7 +44,12 @@ from ._common import (
     step_output,
 )
 
-__all__ = ["OVERLAY_KEYS", "InvalidClauseMappingError", "map_evidence_to_clauses"]
+__all__ = [
+    "OVERLAY_KEYS",
+    "InvalidClauseMappingError",
+    "atom_index_from_mappings",
+    "map_evidence_to_clauses",
+]
 
 OVERLAY_KEYS: tuple[str, ...] = ("control_refs", "telemetry_refs", "metric_refs")
 _POINT = re.compile(r"^21\(2\)\(([a-j])\)$")
@@ -68,6 +77,33 @@ def _overlays(value: object, err: type[ValueError]) -> dict:
             for k in OVERLAY_KEYS
         }
     return out
+
+
+def atom_index_from_mappings(documents: list) -> list:
+    """Build the ``atom_index`` from parsed NIS2 mapping documents.
+
+    ``documents`` is each ``content/mappings/nis2/*.yaml`` file as parsed
+    YAML, in any order; a document without ``entries`` contributes nothing.
+    Each entry gives ``{atom_id, article, playbook_refs}``, with the article
+    as the entry states it. Pure: reading the files is the caller's work.
+    """
+    err = InvalidClauseMappingError
+    index = []
+    for i, doc in enumerate(items(documents, "documents", err)):
+        if not isinstance(doc, dict):
+            continue
+        for j, entry in enumerate(items(doc.get("entries") or [], f"documents[{i}].entries", err)):
+            f = f"documents[{i}].entries[{j}]"
+            if not isinstance(entry, dict) or not isinstance(entry.get("regulation"), dict):
+                raise err(f"{f} must carry an id and a regulation")
+            index.append(
+                {
+                    "atom_id": entry.get("id"),
+                    "article": str(entry["regulation"].get("article")),
+                    "playbook_refs": list(entry.get("playbook_refs") or []),
+                }
+            )
+    return sorted(index, key=lambda a: str(a["atom_id"]))
 
 
 def map_evidence_to_clauses(evidence_set: dict, atom_index: list, playbook_overlays: dict) -> dict:

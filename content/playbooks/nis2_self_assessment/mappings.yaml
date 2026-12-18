@@ -16,18 +16,15 @@
 # evaluation-window cadence): this is the operator's self-assessment
 # roll-up keyed on the ten sub-clause atoms.
 #
-# Status: SKELETON. The SKELETON pins the ten Art. 21(2) sub-clause
+# Status: stable. The overlay pins the ten Art. 21(2) sub-clause
 # atoms as outbound backlinks (a-j) plus the OSCAL CA-2 /
 # CA-7 control-assessment anchors and the D3-OAM D3FEND anchor on
-# the score-per-clause-coverage step. CORE-layer cards land the
-# deterministic per-step primitives (evidence collection against
-# the operator's evidence store, evidence-to-clause mapping,
-# coverage-scoring rubric, attestation-emission), the OSCAL
-# component-definition entries under
+# the score-per-clause-coverage step. The four action steps are
+# bound to the primitives under primitives/ and compiled to
+# examples/{n8n,temporal,langgraph}/nis2_self_assessment/. Not yet
+# landed: OSCAL component-definition entries under
 # content/mappings/nis2/oscal-component-definition.json, and the
-# byte-parity goldens under
-# examples/{n8n,temporal,langgraph}/nis2_self_assessment/. EXTEND-
-# layer cards wire the whole-Article roll-up metric emitters
+# whole-Article roll-up metric emitters
 # (kpi.nis2_self_assessment_coverage, kri.nis2_uncovered_clauses)
 # once the metric shapes are ratified.
 #
