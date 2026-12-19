@@ -37,7 +37,7 @@ class PlaybookVulnIntakeV1State(TypedDict, total=False):
     # Where the disclosure originated. One of: researcher_report, vendor_advisory, cve_feed, internal_scanner.
     report_source: str
     # playbook_variable: __severity__
-    # Triage severity derived from CVSS base / temporal score and EPSS exploit-probability band. One of: critical, high, medium, low, info.
+    # Triage severity derived from CVSS base / temporal score and EPSS exploit-probability band. One of: critical, high, medium, low, info. Extracted at the compile target's adapter seam from __severity_verdict__.severity.
     severity: str
     # playbook_variable: __cvss_vector__
     # CVSS v3.1 / v4.0 vector string for the case (e.g. CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H). Populated by the triage step; carried into telemetry as part of the OCSF Vulnerability Finding payload.
@@ -49,7 +49,7 @@ class PlaybookVulnIntakeV1State(TypedDict, total=False):
     # Reference into the operator's asset inventory for the affected component (asset id, SBOM component PURL, or repository path). Populated by the triage step against the operator's CMDB / SBOM service.
     asset_ref: str
     # playbook_variable: __actively_exploited__
-    # Set by the CRA reporting-trigger step: true when the disclosure meets the CRA Article 14(1) actively-exploited definition (in-the-wild exploitation evidence) or the Article 14(3) severe-incident definition, in which case the regulator-notification chain fires ahead of the severity-keyed response so the 24h / 72h / 14d submission timing starts at the same instant the operator becomes aware.
+    # Set by the CRA reporting-trigger step: true when the disclosure meets the CRA Article 14(1) actively-exploited definition (in-the-wild exploitation evidence) or the Article 14(3) severe-incident definition, in which case the regulator-notification chain fires ahead of the severity-keyed response so the 24h / 72h / 14d submission timing starts at the same instant the operator becomes aware. Extracted at the compile target's adapter seam from __cra_trigger_verdict__.actively_exploited.
     actively_exploited: bool
     # playbook_variable: __cve_id_canonical__
     # Canonical form of __cve_id__ written by canonicalize_case_field at intake (trimmed, upper-cased identifier scheme, stable across reporter formatting). The dedup key and every downstream case reference read this, never the raw __cve_id__.

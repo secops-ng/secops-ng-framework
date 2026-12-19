@@ -35,13 +35,13 @@
               "name": "__significant__",
               "type": "boolean",
               "value": "",
-              "description": "Whether the intake event meets the NIS2 Article 23(3) significance threshold. Deterministic classification \u2014 produced by the classify-significance action."
+              "description": "Whether the intake event meets the NIS2 Article 23(3) significance threshold. Deterministic classification \u2014 produced by the classify-significance action. Extracted at the compile target's adapter seam from __classification_verdict__.significant."
             },
             {
               "name": "__cross_border__",
               "type": "boolean",
               "value": "",
-              "description": "Whether the incident has cross-border impact under NIS2 Article 23(6). Deterministic classification \u2014 produced by the classify-significance action."
+              "description": "Whether the incident has cross-border impact under NIS2 Article 23(6). Deterministic classification \u2014 produced by the classify-significance action. Extracted at the compile target's adapter seam from __classification_verdict__.cross_border."
             },
             {
               "name": "__timeline_handle__",
@@ -65,7 +65,7 @@
               "name": "__final_report_ready__",
               "type": "boolean",
               "value": "",
-              "description": "Whether the root-cause analysis and applied-mitigations narrative for the final report are complete before the one-month boundary. Determines whether the workflow submits the final report or closes out with a deferred-final-report marker on the timeline (the deferred case is closed under the same timeline; the late final-report submission ships through a separate operator-driven re-entry that is out of scope for this card)."
+              "description": "Operator-supplied: whether the root-cause analysis and applied-mitigations narrative for the final report are complete before the one-month boundary. No step computes it; the operator sets it when the material is ready or the boundary is reached. Determines whether the workflow submits the final report or closes out with a deferred-final-report marker on the timeline (the deferred case is closed under the same timeline; the late final-report submission ships through a separate operator-driven re-entry that is out of scope for this card)."
             },
             {
               "name": "__final_report_event_id__",
@@ -336,7 +336,7 @@
         -450
       ],
       "parameters": {
-        "content": "## Incident management\n`playbook.incident_management@v1` \u00b7 content v1.0.0 \u00b7 maturity: stable \u00b7 compiled from a CACAO 2.0 playbook by SecOps-NG\n\nManage a significant security incident through the NIS2 Article 23 three-stage regulator timeline: intake the originating signal, classify significance and cross-border scope, open a deterministic incident timeline, submit the 24-hour early warning, submit the 72-hour notification, submit the one-month final report (free-text fields scoped to narrative, root cause, and applied mitigations only), and close the timeline so the regulator-shaped JSON artefact is persisted. CACAO\u2026\n\n**Regulatory anchors**\n- NIS2 Directive (EU) 2022/2555, Article 23 \u2014 three-stage incident reporting obligations (24h early warning, 72h notification, 1 month final report) and cross-border scope\n- DORA Regulation (EU) 2022/2554, Article 19 \u2014 reporting of major ICT-related incidents\n\n**Controls:** 3 control reference(s) in the canonical source, mapped under `content/mappings/`.\n\n**Before you run it**\n- Inputs the trigger expects from you: `__signal_id__`, `__notification_destinations__`, `__intake_signals__`, `__timeline_opened_at__`, `__notification_submitted_at__`, `__timeline_closed_at__`\n- Code nodes name the deterministic primitive each step runs; bind them to where your primitives execute, or replace the body:\n  - intake significant-incident signal \u2192 `content.playbooks.incident_management.primitives.intake.derive_incident_id`\n  - classify significance and cross-border scope \u2192 `content.playbooks.incident_management.primitives.classification.classify_significance`\n  - open incident timeline \u2192 `content.playbooks.incident_management.primitives.timeline_binding.open_timeline`\n  - submit 24-hour early warning \u2192 `content.playbooks.incident_management.primitives.regulator_submission.resolve_destination`\n  - submit 72-hour notification \u2192 `content.playbooks.incident_management.primitives.stage_clock.verdict_for_submission`\n  - submit 1-month final report \u2192 `content.playbooks.incident_management.primitives.regulator_submission.resolve_destination`\n  - close incident timeline \u2192 `content.playbooks.incident_management.primitives.timeline_binding.close_timeline`\n- This file carries no credentials; connectors and secrets are yours to attach.\n\n**Source** https://github.com/secops-ng/secops-ng-framework/tree/main/content/playbooks/incident_management\nRegenerate with `python -m tools.compile content/playbooks/incident_management/playbook.cacao.json --target n8n`; do not hand-edit the compiled file. Apache-2.0.",
+        "content": "## Incident management\n`playbook.incident_management@v1` \u00b7 content v1.1.0 \u00b7 maturity: stable \u00b7 compiled from a CACAO 2.0 playbook by SecOps-NG\n\nManage a significant security incident through the NIS2 Article 23 three-stage regulator timeline: intake the originating signal, classify significance and cross-border scope, open a deterministic incident timeline, submit the 24-hour early warning, submit the 72-hour notification, submit the one-month final report (free-text fields scoped to narrative, root cause, and applied mitigations only), and close the timeline so the regulator-shaped JSON artefact is persisted. CACAO\u2026\n\n**Regulatory anchors**\n- NIS2 Directive (EU) 2022/2555, Article 23 \u2014 three-stage incident reporting obligations (24h early warning, 72h notification, 1 month final report) and cross-border scope\n- DORA Regulation (EU) 2022/2554, Article 19 \u2014 reporting of major ICT-related incidents\n\n**Controls:** 3 control reference(s) in the canonical source, mapped under `content/mappings/`.\n\n**Before you run it**\n- Inputs the trigger expects from you: `__signal_id__`, `__notification_destinations__`, `__final_report_ready__`, `__intake_signals__`, `__timeline_opened_at__`, `__notification_submitted_at__`, `__timeline_closed_at__`\n- Code nodes name the deterministic primitive each step runs; bind them to where your primitives execute, or replace the body:\n  - intake significant-incident signal \u2192 `content.playbooks.incident_management.primitives.intake.derive_incident_id`\n  - classify significance and cross-border scope \u2192 `content.playbooks.incident_management.primitives.classification.classify_significance`\n  - open incident timeline \u2192 `content.playbooks.incident_management.primitives.timeline_binding.open_timeline`\n  - submit 24-hour early warning \u2192 `content.playbooks.incident_management.primitives.regulator_submission.resolve_destination`\n  - submit 72-hour notification \u2192 `content.playbooks.incident_management.primitives.stage_clock.verdict_for_submission`\n  - submit 1-month final report \u2192 `content.playbooks.incident_management.primitives.regulator_submission.resolve_destination`\n  - close incident timeline \u2192 `content.playbooks.incident_management.primitives.timeline_binding.close_timeline`\n- This file carries no credentials; connectors and secrets are yours to attach.\n\n**Source** https://github.com/secops-ng/secops-ng-framework/tree/main/content/playbooks/incident_management\nRegenerate with `python -m tools.compile content/playbooks/incident_management/playbook.cacao.json --target n8n`; do not hand-edit the compiled file. Apache-2.0.",
         "height": 630,
         "width": 620,
         "color": 4
@@ -513,7 +513,7 @@
   "meta": {
     "secops_ng": {
       "stable_id": "playbook.incident_management@v1",
-      "content_version": "1.0.0",
+      "content_version": "1.1.0",
       "maturity": "stable",
       "source_playbook_id": "playbook--50a0b0c0-d0e0-4f00-8a1b-c2d3e4f5a6c0"
     },
