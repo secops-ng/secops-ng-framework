@@ -1,9 +1,11 @@
 """Suppression-window collision contract across n8n, Temporal, and LangGraph.
 
 The alert_triage worked examples share one primitive contract for case
-suppression: ``alert_triage.primitives.suppression.canonical_seen_key``
-is bound to the enrich-and-prepare step (``__seen_key__``) and the
-``suppress and close`` step of every compiled target. Two alerts that
+suppression. ``alert_triage.primitives.suppression.evaluate_suppression``
+is bound to the enrich step and writes ``__benign_or_seen__``, the
+variable the suppression branch routes on. ``canonical_seen_key`` is
+bound to the ``suppress and close`` step of every compiled target, and
+is the key ``evaluate_suppression`` derives internally. Two alerts that
 agree on the closed tuple of ``(detection_rule_id, subject_ref,
 asset_ref, classification)`` and arrive inside the configured
 suppression window collapse onto a single case: the first proceeds
@@ -13,8 +15,9 @@ through prioritisation + response, the second routes through
 This test pins the contract end-to-end:
 
 * Each emitted artefact (n8n workflow JSON, Temporal workflow stub,
-  LangGraph state-bindings module) references the suppression primitive
-  on both the enrich step and the suppress-and-close step. Wiring drift
+  LangGraph state-bindings module) assigns ``__benign_or_seen__`` from
+  ``evaluate_suppression`` on the enrich step and references
+  ``canonical_seen_key`` on the suppress-and-close step. Wiring drift
   in any target fails the test.
 * Feeding the primitive two alerts with cosmetically-different but
   canonically-identical seen-key components produces the same canonical
@@ -53,10 +56,9 @@ from content.playbooks.alert_triage.primitives import (
 REPO_ROOT = Path(__file__).resolve().parents[2]
 EXAMPLES = REPO_ROOT / "examples"
 
-# Step ids the suppression primitive is wired onto by CORE-WIRE-SUPPRESS
-# (PR #236) and CORE-WIRE-SUPPRESS-CLOSE (PR #238). The enrich step
-# materialises ``__seen_key__``; the suppress-and-close step closes the
-# matched case using the same canonical key.
+# Step ids the suppression primitives are wired onto. The enrich step
+# decides the branch (``__benign_or_seen__``, #1089); the
+# suppress-and-close step stamps the closure with the canonical key.
 ENRICH_STEP_ID = "action--a1e47431-0000-4000-8000-000000000003"
 SUPPRESS_STEP_ID = "action--a1e47431-0000-4000-8000-000000000005"
 
@@ -66,6 +68,9 @@ SUPPRESS_STEP_ID = "action--a1e47431-0000-4000-8000-000000000005"
 # dotted fully-qualified path.
 SUPPRESSION_MODULE = "alert_triage.primitives.suppression"
 SUPPRESSION_SYMBOL = "canonical_seen_key"
+DECISION_SYMBOL = "evaluate_suppression"
+# The assignment the three emitters render for the enrich step's core_body.
+DECISION_ASSIGNMENT = "__benign_or_seen__ = evaluate_suppression("
 
 # (target_label, path_to_emitted_artefact) pairs — one test per target.
 TARGETS: list[tuple[str, Path]] = [
@@ -83,16 +88,21 @@ TARGETS: list[tuple[str, Path]] = [
 
 @pytest.mark.parametrize("label,artefact", TARGETS, ids=[t[0] for t in TARGETS])
 def test_enrich_step_wires_suppression_primitive(label: str, artefact: Path) -> None:
-    """Each target's emitted artefact materialises the seen-key on enrich."""
+    """Each target's enrich step writes the variable the branch reads."""
     assert artefact.exists(), f"missing emitted artefact for {label}: {artefact}"
     text = artefact.read_text(encoding="utf-8")
     assert SUPPRESSION_MODULE in text, (
         f"{label} worked example does not reference the suppression "
         f"module {SUPPRESSION_MODULE!r} — enrich step appears unwired"
     )
-    assert SUPPRESSION_SYMBOL in text, (
-        f"{label} worked example does not reference the suppression "
-        f"symbol {SUPPRESSION_SYMBOL!r} — enrich step appears unwired"
+    assert DECISION_ASSIGNMENT in text, (
+        f"{label} worked example never assigns __benign_or_seen__ from "
+        f"{DECISION_SYMBOL!r}; the suppression branch would route on a "
+        f"variable nothing writes"
+    )
+    assert "__seen_key__" not in text, (
+        f"{label} worked example still carries __seen_key__, which no "
+        f"step writes since the enrich step was rebound"
     )
     assert ENRICH_STEP_ID in text, (
         f"{label} worked example does not reference enrich step id "
@@ -111,17 +121,11 @@ def test_suppress_and_close_step_wires_suppression_primitive(
         f"{label} worked example does not reference suppress-and-close "
         f"step id {SUPPRESS_STEP_ID!r}"
     )
-    # The suppress-and-close step body uses the same primitive as the
-    # enrich step, so the module-level wiring assertion in
-    # ``test_enrich_step_wires_suppression_primitive`` already covers
-    # the suppress-side reference — but a target that wired the enrich
-    # side and forgot the suppress-close side would still pass that
-    # check. Pin both step ids appear in the suppress-side context.
-    occurrences = text.count(SUPPRESSION_SYMBOL)
-    assert occurrences >= 2, (
-        f"{label} worked example references {SUPPRESSION_SYMBOL!r} only "
-        f"{occurrences} time(s); CORE-WIRE-SUPPRESS + "
-        f"CORE-WIRE-SUPPRESS-CLOSE both bind it, so >=2 is required"
+    # The closure is stamped with the canonical key, so the emitted body
+    # must both import the symbol and assign the closure key from it.
+    assert "__close_record_key__ = canonical_seen_key(" in text, (
+        f"{label} worked example does not assign __close_record_key__ "
+        f"from {SUPPRESSION_SYMBOL!r}; suppress-and-close appears unwired"
     )
 
 

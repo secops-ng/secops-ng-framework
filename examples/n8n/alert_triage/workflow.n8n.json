@@ -28,9 +28,9 @@
       ],
       "parameters": {
         "language": "python",
-        "pythonCode": "from content.playbooks.alert_triage.primitives.suppression import canonical_seen_key\n__seen_key__ = canonical_seen_key(asset_ref=__asset_ref__, classification=__classification__, detection_rule_id=__detection_rule_id__, subject_ref=__subject_ref__)"
+        "pythonCode": "from content.playbooks.alert_triage.primitives.suppression import evaluate_suppression\n__benign_or_seen__ = evaluate_suppression(asset_ref=__asset_ref__, classification=__classification__, detection_rule_id=__detection_rule_id__, evaluated_at=__triaged_at__, subject_ref=__subject_ref__, suppression_observation=__suppression_observation__, window_seconds=__suppression_window_seconds__)"
       },
-      "notes": "Pull adjacent telemetry for the entities named in the alert (subject identity, source/destination, asset) so the prioritisation policy and suppression check have evidence beyond the alert envelope itself. The bound body derives the canonical seen-key for the suppression window; wider telemetry fan-out is an operator extension point.",
+      "notes": "Pull adjacent telemetry for the entities named in the alert (subject identity, source/destination, asset) so the prioritisation policy and suppression check have evidence beyond the alert envelope itself. The bound body takes the operator's seen-store observation for this alert's canonical fingerprint and decides the suppression branch from it; wider telemetry fan-out is an operator extension point.",
       "notesInFlow": true
     },
     {
@@ -234,7 +234,7 @@
               "name": "__close_record_key__",
               "type": "string",
               "value": "",
-              "description": "The same canonical fingerprint recomputed at suppress-and-close and stamped on the closure record, so a later alert with this fingerprint is attributable to this closure."
+              "description": "The canonical suppression fingerprint computed at suppress-and-close and stamped on the closure record, so a later alert with this fingerprint is attributable to this closure."
             },
             {
               "name": "__closure_record__",
@@ -282,7 +282,7 @@
               "name": "__priority__",
               "type": "string",
               "value": "",
-              "description": "Deterministic priority assigned by the prioritisation policy. One of: p1_severe, p2_high, p3_routine, p4_informational."
+              "description": "Deterministic priority assigned by the prioritisation policy. One of: p1_severe, p2_high, p3_routine, p4_informational. Extracted at the compile target's adapter seam from __priority_verdict__.priority."
             },
             {
               "name": "__priority_verdict__",
@@ -303,16 +303,28 @@
               "description": "Review-queue directive (ReviewQueueDirective) for the p3 branch."
             },
             {
-              "name": "__seen_key__",
-              "type": "string",
-              "value": "",
-              "description": "Canonical suppression fingerprint computed at enrichment, checked against the suppression window to set __benign_or_seen__."
-            },
-            {
               "name": "__subject_ref__",
               "type": "string",
               "value": "",
               "description": "Reference to the subject the detection fired on (principal, mailbox, service account). Fingerprint component; distinct from __asset_ref__ so a rule firing for one user across many hosts and one host across many users produce different keys."
+            },
+            {
+              "name": "__suppression_observation__",
+              "type": "object",
+              "value": "",
+              "description": "The operator's seen-store observation for this alert's canonical suppression fingerprint: {seen_key, prior_case: null | {case_ref, first_seen_at}, known_benign_rule_ref: null | string}. The operator derives seen_key with canonical_seen_key; the enrich step rejects an observation read for any other key."
+            },
+            {
+              "name": "__suppression_window_seconds__",
+              "type": "number",
+              "value": "",
+              "description": "The operator's suppression window in seconds, as a positive integer. A prior case first seen exactly this long ago is outside the window."
+            },
+            {
+              "name": "__triaged_at__",
+              "type": "string",
+              "value": "",
+              "description": "Runtime-context: ISO 8601 timezone-aware instant at which this alert is triaged. Supplied by the target runtime so the suppression check never reads a clock."
             }
           ]
         }
@@ -442,7 +454,7 @@
         -472
       ],
       "parameters": {
-        "content": "## Alert triage\n`playbook.alert_triage@v1` \u00b7 content v1.0.0 \u00b7 maturity: stable \u00b7 compiled from a CACAO 2.0 playbook by SecOps-NG\n\nSOC alert_triage source playbook. Ingests typed alert payloads from at least two source shapes (push from detection pipeline, pull from a shared alert store), enriches with telemetry context, suppresses already-seen or known-benign hits inside a configurable window, applies a deterministic prioritisation policy (free-text fields may be routed through a DSPy module, the priority decision itself stays in code), and routes the case onto a response branch keyed on the dispositio\u2026\n\n**Regulatory anchors**\n- NIS2 Directive (EU) 2022/2555, Article 21(2)(b) \u2014 incident handling capability\n- DORA Regulation (EU) 2022/2554, Article 17 \u2014 ICT-related incident management process\n\n**Controls:** 3 control reference(s) in the canonical source, mapped under `content/mappings/`.\n\n**Before you run it**\n- Inputs the trigger expects from you: `__alert_id__`, `__alert_source_shape__`, `__raw_payload__`\n- Code nodes name the deterministic primitive each step runs; bind them to where your primitives execute, or replace the body:\n  - ingest typed alert payload \u2192 `content.playbooks.alert_triage.primitives.payloads.validate_alert_payload`\n  - enrich with telemetry context \u2192 `content.playbooks.alert_triage.primitives.suppression.canonical_seen_key`\n  - suppress and close \u2192 `content.playbooks.alert_triage.primitives.suppression.canonical_seen_key`\n  - classify and prioritise (deterministic policy) \u2192 `content.playbooks.alert_triage.primitives.prioritisation.prioritise`\n  - response: p1 severe \u2014 page and escalate \u2192 `content.playbooks.alert_triage.primitives.response.escalation_route`\n  - response: p2 high \u2014 queue for primary analyst \u2192 `content.playbooks.alert_triage.primitives.response.notify_on_call`\n  - response: p3 routine \u2014 queue for review \u2192 `content.playbooks.alert_triage.primitives.response.route_to_review_queue`\n  - response: p4 informational \u2014 log and close \u2192 `content.playbooks.alert_triage.primitives.response.log_and_close`\n- This file carries no credentials; connectors and secrets are yours to attach.\n\n**Source** https://github.com/secops-ng/secops-ng-framework/tree/main/content/playbooks/alert_triage\nRegenerate with `python -m tools.compile content/playbooks/alert_triage/playbook.cacao.json --target n8n`; do not hand-edit the compiled file. Apache-2.0.",
+        "content": "## Alert triage\n`playbook.alert_triage@v1` \u00b7 content v1.1.0 \u00b7 maturity: stable \u00b7 compiled from a CACAO 2.0 playbook by SecOps-NG\n\nSOC alert_triage source playbook. Ingests typed alert payloads from at least two source shapes (push from detection pipeline, pull from a shared alert store), enriches with telemetry context, suppresses already-seen or known-benign hits inside a configurable window, applies a deterministic prioritisation policy (free-text fields may be routed through a DSPy module, the priority decision itself stays in code), and routes the case onto a response branch keyed on the dispositio\u2026\n\n**Regulatory anchors**\n- NIS2 Directive (EU) 2022/2555, Article 21(2)(b) \u2014 incident handling capability\n- DORA Regulation (EU) 2022/2554, Article 17 \u2014 ICT-related incident management process\n\n**Controls:** 3 control reference(s) in the canonical source, mapped under `content/mappings/`.\n\n**Before you run it**\n- Inputs the trigger expects from you: `__alert_id__`, `__alert_source_shape__`, `__raw_payload__`, `__suppression_observation__`, `__suppression_window_seconds__`, `__triaged_at__`\n- Code nodes name the deterministic primitive each step runs; bind them to where your primitives execute, or replace the body:\n  - ingest typed alert payload \u2192 `content.playbooks.alert_triage.primitives.payloads.validate_alert_payload`\n  - enrich with telemetry context \u2192 `content.playbooks.alert_triage.primitives.suppression.evaluate_suppression`\n  - suppress and close \u2192 `content.playbooks.alert_triage.primitives.suppression.canonical_seen_key`\n  - classify and prioritise (deterministic policy) \u2192 `content.playbooks.alert_triage.primitives.prioritisation.prioritise`\n  - response: p1 severe \u2014 page and escalate \u2192 `content.playbooks.alert_triage.primitives.response.escalation_route`\n  - response: p2 high \u2014 queue for primary analyst \u2192 `content.playbooks.alert_triage.primitives.response.notify_on_call`\n  - response: p3 routine \u2014 queue for review \u2192 `content.playbooks.alert_triage.primitives.response.route_to_review_queue`\n  - response: p4 informational \u2014 log and close \u2192 `content.playbooks.alert_triage.primitives.response.log_and_close`\n- This file carries no credentials; connectors and secrets are yours to attach.\n\n**Source** https://github.com/secops-ng/secops-ng-framework/tree/main/content/playbooks/alert_triage\nRegenerate with `python -m tools.compile content/playbooks/alert_triage/playbook.cacao.json --target n8n`; do not hand-edit the compiled file. Apache-2.0.",
         "height": 652,
         "width": 620,
         "color": 4
@@ -629,7 +641,7 @@
   "meta": {
     "secops_ng": {
       "stable_id": "playbook.alert_triage@v1",
-      "content_version": "1.0.0",
+      "content_version": "1.1.0",
       "maturity": "stable",
       "source_playbook_id": "playbook--a1e47431-0000-4000-8000-000000000000"
     },

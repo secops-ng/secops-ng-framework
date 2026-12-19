@@ -12,7 +12,7 @@
   ],
   "created_by": "identity--c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0",
   "created": "2026-06-03T00:00:00Z",
-  "modified": "2026-07-27T00:00:00Z",
+  "modified": "2026-12-18T00:00:00Z",
   "labels": [
     "alert_triage",
     "source-artifact"
@@ -35,7 +35,7 @@
     },
     "__priority__": {
       "type": "string",
-      "description": "Deterministic priority assigned by the prioritisation policy. One of: p1_severe, p2_high, p3_routine, p4_informational.",
+      "description": "Deterministic priority assigned by the prioritisation policy. One of: p1_severe, p2_high, p3_routine, p4_informational. Extracted at the compile target's adapter seam from __priority_verdict__.priority.",
       "external": false
     },
     "__raw_payload__": {
@@ -88,14 +88,24 @@
       "description": "The validated, normalised alert envelope (AlertPayload) written by validate_alert_payload. Every step after ingest reads from this, never from __raw_payload__.",
       "external": false
     },
-    "__seen_key__": {
+    "__suppression_observation__": {
+      "type": "dictionary",
+      "description": "The operator's seen-store observation for this alert's canonical suppression fingerprint: {seen_key, prior_case: null | {case_ref, first_seen_at}, known_benign_rule_ref: null | string}. The operator derives seen_key with canonical_seen_key; the enrich step rejects an observation read for any other key.",
+      "external": true
+    },
+    "__suppression_window_seconds__": {
+      "type": "integer",
+      "description": "The operator's suppression window in seconds, as a positive integer. A prior case first seen exactly this long ago is outside the window.",
+      "external": true
+    },
+    "__triaged_at__": {
       "type": "string",
-      "description": "Canonical suppression fingerprint computed at enrichment, checked against the suppression window to set __benign_or_seen__.",
-      "external": false
+      "description": "Runtime-context: ISO 8601 timezone-aware instant at which this alert is triaged. Supplied by the target runtime so the suppression check never reads a clock.",
+      "external": true
     },
     "__close_record_key__": {
       "type": "string",
-      "description": "The same canonical fingerprint recomputed at suppress-and-close and stamped on the closure record, so a later alert with this fingerprint is attributable to this closure.",
+      "description": "The canonical suppression fingerprint computed at suppress-and-close and stamped on the closure record, so a later alert with this fingerprint is attributable to this closure.",
       "external": false
     },
     "__priority_verdict__": {
@@ -175,7 +185,7 @@
     "action--a1e47431-0000-4000-8000-000000000003": {
       "type": "action",
       "name": "enrich with telemetry context",
-      "description": "Pull adjacent telemetry for the entities named in the alert (subject identity, source/destination, asset) so the prioritisation policy and suppression check have evidence beyond the alert envelope itself. The bound body derives the canonical seen-key for the suppression window; wider telemetry fan-out is an operator extension point.",
+      "description": "Pull adjacent telemetry for the entities named in the alert (subject identity, source/destination, asset) so the prioritisation policy and suppression check have evidence beyond the alert envelope itself. The bound body takes the operator's seen-store observation for this alert's canonical fingerprint and decides the suppression branch from it; wider telemetry fan-out is an operator extension point.",
       "on_completion": "if-condition--a1e47431-0000-4000-8000-000000000004",
       "out_args": [
         "__benign_or_seen__"
@@ -184,7 +194,7 @@
       "commands": [
         {
           "type": "secops-ng-primitive",
-          "command": "content.playbooks.alert_triage.primitives.suppression.canonical_seen_key"
+          "command": "content.playbooks.alert_triage.primitives.suppression.evaluate_suppression"
         }
       ],
       "step_extensions": {
@@ -201,14 +211,17 @@
             "kpi.mttd@v1"
           ],
           "core_body": {
-            "primitive": "content.playbooks.alert_triage.primitives.suppression.canonical_seen_key",
+            "primitive": "content.playbooks.alert_triage.primitives.suppression.evaluate_suppression",
             "in": {
               "detection_rule_id": "__detection_rule_id__",
               "subject_ref": "__subject_ref__",
               "asset_ref": "__asset_ref__",
-              "classification": "__classification__"
+              "classification": "__classification__",
+              "suppression_observation": "__suppression_observation__",
+              "window_seconds": "__suppression_window_seconds__",
+              "evaluated_at": "__triaged_at__"
             },
-            "out": "__seen_key__"
+            "out": "__benign_or_seen__"
           }
         }
       }
@@ -459,7 +472,7 @@
   "playbook_extensions": {
     "extension-definition--4f4cc5db-ab05-5939-b7af-58a7082d081a": {
       "stable_id": "playbook.alert_triage@v1",
-      "content_version": "1.0.0",
+      "content_version": "1.1.0",
       "maturity": "stable",
       "compile_targets": [
         "n8n",
