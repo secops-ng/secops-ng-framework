@@ -171,9 +171,9 @@ reference into the deterministic primitives package under
 - **`core_body` set (ingest, enrich, suppress, classify, p1 / p2 / p3
   response).** The `@tool`-decorated wrapper in `state_bindings.py`
   imports the primitive and produces the canonical alert payload /
-  seen key / priority verdict / response directive (e.g.
+  suppression decision / priority verdict / response directive (e.g.
   `validate_alert_payload(raw=..., source_shape=...)`,
-  `canonical_seen_key(...)`,
+  `evaluate_suppression(...)`,
   `prioritise(detection_class=..., detection_severity=...,
   context=..., correlates_open_case=...)`,
   `escalation_route(...) / notify_on_call(...) /
@@ -201,7 +201,7 @@ under `content/playbooks/alert_triage/primitives/`:
 | Module             | What it pins                                                                       |
 |--------------------|------------------------------------------------------------------------------------|
 | `payloads.py`      | `validate_alert_payload(raw, source_shape) → AlertPayload`; two source shapes.     |
-| `suppression.py`   | `canonical_seen_key(...)` + `SuppressionWindow` sliding-window membership.         |
+| `suppression.py`   | `evaluate_suppression(...)`, `canonical_seen_key(...)`, `SuppressionWindow`.       |
 | `prioritisation.py`| `prioritise(detection_class, detection_severity, context, correlates_open_case) → PriorityVerdict`. |
 | `response.py`      | `escalation_route` + `notify_on_call` + `route_to_review_queue` deterministic directives. |
 | `signatures.py`    | DSPy signature for free-text fields only — never the priority decision.            |
