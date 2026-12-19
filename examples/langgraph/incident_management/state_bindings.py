@@ -40,10 +40,10 @@ class PlaybookIncidentManagementV1State(TypedDict, total=False):
     # Workflow-assigned incident identifier. Joined into the timeline JSON artefact path at `content/evidence/incidents/<incident-id>/timeline.json` (consumed downstream by F-CP-02).
     incident_id: str
     # playbook_variable: __significant__
-    # Whether the intake event meets the NIS2 Article 23(3) significance threshold. Deterministic classification — produced by the classify-significance action.
+    # Whether the intake event meets the NIS2 Article 23(3) significance threshold. Deterministic classification — produced by the classify-significance action. Extracted at the compile target's adapter seam from __classification_verdict__.significant.
     significant: bool
     # playbook_variable: __cross_border__
-    # Whether the incident has cross-border impact under NIS2 Article 23(6). Deterministic classification — produced by the classify-significance action.
+    # Whether the incident has cross-border impact under NIS2 Article 23(6). Deterministic classification — produced by the classify-significance action. Extracted at the compile target's adapter seam from __classification_verdict__.cross_border.
     cross_border: bool
     # playbook_variable: __timeline_handle__
     # Opaque handle returned by the F-PT-02 incident-timeline pattern's open-timeline call. Consumed by every subsequent timeline-event submission and by the close-timeline action.
@@ -55,7 +55,7 @@ class PlaybookIncidentManagementV1State(TypedDict, total=False):
     # Timeline-event identifier returned by the 72-hour notification submission. Persisted into the timeline JSON.
     notification_event_id: str
     # playbook_variable: __final_report_ready__
-    # Whether the root-cause analysis and applied-mitigations narrative for the final report are complete before the one-month boundary. Determines whether the workflow submits the final report or closes out with a deferred-final-report marker on the timeline (the deferred case is closed under the same timeline; the late final-report submission ships through a separate operator-driven re-entry that is out of scope for this card).
+    # Operator-supplied: whether the root-cause analysis and applied-mitigations narrative for the final report are complete before the one-month boundary. No step computes it; the operator sets it when the material is ready or the boundary is reached. Determines whether the workflow submits the final report or closes out with a deferred-final-report marker on the timeline (the deferred case is closed under the same timeline; the late final-report submission ships through a separate operator-driven re-entry that is out of scope for this card).
     final_report_ready: bool
     # playbook_variable: __final_report_event_id__
     # Timeline-event identifier returned by the one-month final-report submission. Persisted into the timeline JSON.
