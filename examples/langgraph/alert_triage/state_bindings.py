@@ -76,7 +76,7 @@ class PlaybookAlertTriageV1State(TypedDict, total=False):
     # Notification directive (NotificationDirective) for the p2 branch: primary-analyst queue entry plus on-call notice.
     notification_directive: dict[str, object]
     # playbook_variable: __priority__
-    # Deterministic priority assigned by the prioritisation policy. One of: p1_severe, p2_high, p3_routine, p4_informational.
+    # Deterministic priority assigned by the prioritisation policy. One of: p1_severe, p2_high, p3_routine, p4_informational. Extracted at the compile target's adapter seam from __priority_verdict__.priority.
     priority: str
     # playbook_variable: __priority_verdict__
     # Full prioritisation verdict (PriorityVerdict): the priority plus the policy factors that produced it. __priority__ carries the bare priority for branch conditions; this carries the evidence.

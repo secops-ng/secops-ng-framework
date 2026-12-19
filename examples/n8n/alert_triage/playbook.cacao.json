@@ -148,7 +148,7 @@
       "type": "dictionary"
     },
     "__priority__": {
-      "description": "Deterministic priority assigned by the prioritisation policy. One of: p1_severe, p2_high, p3_routine, p4_informational.",
+      "description": "Deterministic priority assigned by the prioritisation policy. One of: p1_severe, p2_high, p3_routine, p4_informational. Extracted at the compile target's adapter seam from __priority_verdict__.priority.",
       "external": false,
       "type": "string"
     },

@@ -127,6 +127,9 @@ The seven bindings exercised today:
     an ordered tuple of every reason that fired, and a digest of the
     canonical inputs so a replay-vs-original comparison is one
     string-equal check.
+    `__priority__`, the bare band the switch and the response steps
+    read, is extracted at the compile target's adapter seam from
+    `__priority_verdict__.priority`.
 
 `escalation_route(priority, asset_criticality, internet_exposed, regulated_data) -> EscalationDirective`
 :   The p1-severe response step produces the page + escalate directive

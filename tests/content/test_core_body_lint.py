@@ -22,16 +22,18 @@ binding must declare its variables and bind its required parameters in the
 same change.
 
 One routing code is SOFT: ``unwritten_condition_variable`` (#1089). A
-condition or switch step routes on a variable that no ``core_body`` writes
-and that is not external. Each instance needs a content decision, so the
-instances are pinned by name below instead of by count: a new one fails,
-and a fixed one has to leave the pin in the same change.
+condition or switch step routes on a variable that nothing in the playbook
+produces: no ``core_body`` writes it, it is not external, and its
+description names no produced adapter-seam source. Each instance needs a
+content decision, so the instances are pinned by name below instead of by
+count: a new one fails, and a fixed one has to leave the pin in the same
+change.
 """
 from __future__ import annotations
 
 from pathlib import Path
 
-from tools.lint_core_body import HARD, SOFT, check
+from tools.lint_core_body import HARD, SOFT, _check_routing, check
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -55,32 +57,22 @@ def test_bindings_are_actually_present() -> None:
     )
 
 
-# Routing steps whose variable nothing writes, as (playbook, variable).
-# This is a ratchet, not an allowlist to grow: remove a row when a playbook
-# binds a primitive that returns the bare value or declares the variable
-# external. ``alert_triage``'s ``__benign_or_seen__`` left this list when the
-# enrich step was bound to ``evaluate_suppression``.
+# Routing steps whose variable nothing in the playbook produces, as
+# (playbook, variable): no ``core_body`` writes it, it is not external, and
+# its description names no produced adapter-seam source. This is a ratchet,
+# not an allowlist to grow: remove a row when the playbook binds a primitive,
+# declares the variable external, or names the seam source.
+#
+# ``alert_triage`` left this list in two steps. ``__benign_or_seen__`` had no
+# source at all until the enrich step was bound to ``evaluate_suppression``.
+# ``__priority__`` had a source, ``__priority_verdict__.priority``, that its
+# description did not name.
 KNOWN_UNWRITTEN_CONDITION_VARIABLES = frozenset(
     {
-        ("alert_triage", "__priority__"),
-        ("cloud_misconfiguration", "__known_false_positive__"),
-        ("cloud_misconfiguration", "__remediation_verified__"),
-        ("data_exfil", "__exfil_confirmed__"),
-        ("data_exfil", "__regulator_required__"),
-        ("data_protection_impact_assessment", "__dpia_required__"),
-        ("data_subject_rights", "__identity_verified__"),
-        ("dora_major_incident_reporting", "__incident_major__"),
-        ("eu_ai_act_deployer_obligations", "__deployment_may_proceed__"),
-        ("eu_ai_act_deployer_obligations", "__fria_blocks_deployment__"),
         ("executive_metrics", "__breach_band_hit__"),
-        ("identity_compromise", "__compromise_confirmed__"),
         ("incident_management", "__final_report_ready__"),
         ("incident_management", "__significant__"),
         ("on_call_rotation", "__handoff_window__"),
-        ("phishing_triage", "__benign_or_seen__"),
-        ("phishing_triage", "__intent__"),
-        ("ransomware_containment", "__edr_available__"),
-        ("ransomware_containment", "__ransomware_confirmed__"),
         ("threat_intel_ingest", "__high_confidence__"),
         ("vuln_intake", "__actively_exploited__"),
         ("vuln_intake", "__severity__"),
@@ -98,10 +90,10 @@ def test_soft_set_is_the_one_routing_code() -> None:
 
 
 def test_unwritten_condition_variables_match_the_pin() -> None:
-    """A routing step's variable has a writer, is external, or is pinned.
+    """A routing step's variable is produced, or it is pinned.
 
-    Equality in both directions: a new unwritten variable is a regression,
-    and one that gained a writer must be removed from the pin so the list
+    Equality in both directions: a new unproduced variable is a regression,
+    and one that gained a source must be removed from the pin so the list
     only shrinks.
     """
     findings, _ = check(REPO_ROOT)
@@ -113,24 +105,112 @@ def test_unwritten_condition_variables_match_the_pin() -> None:
     new = sorted(found - KNOWN_UNWRITTEN_CONDITION_VARIABLES)
     fixed = sorted(KNOWN_UNWRITTEN_CONDITION_VARIABLES - found)
     assert not new, (
-        "routing steps read variables nothing writes: "
-        f"{new}. Bind a primitive whose 'out' is the variable, or declare it "
-        "external."
+        "routing steps read variables nothing produces: "
+        f"{new}. Bind a primitive whose 'out' is the variable, declare it "
+        "external, or name its adapter-seam source in the description."
     )
     assert not fixed, (
-        f"these now have a writer or are external: {fixed}. Remove them from "
+        f"these are now produced: {fixed}. Remove them from "
         "KNOWN_UNWRITTEN_CONDITION_VARIABLES in this change."
     )
 
 
-def test_alert_triage_suppression_branch_has_a_writer() -> None:
-    """The enrich step writes the variable the suppression branch reads."""
+def test_alert_triage_routing_variables_are_produced() -> None:
+    """Both alert_triage branches route on a variable the playbook produces.
+
+    ``__benign_or_seen__`` is written by the enrich step; ``__priority__``
+    is extracted at the adapter seam from ``__priority_verdict__``.
+    """
     findings, _ = check(REPO_ROOT)
     assert not [
         f
         for f in findings
-        if f.slug == "alert_triage" and f.message.startswith("__benign_or_seen__")
+        if f.slug == "alert_triage" and f.code == "unwritten_condition_variable"
     ]
+
+
+def _routing_playbook(variable: dict, *, extra: dict | None = None) -> dict:
+    """A one-branch playbook routing on ``__flag__``."""
+    return {
+        "playbook_variables": {"__flag__": variable, **(extra or {})},
+        "workflow": {
+            "if-condition--1": {
+                "type": "if-condition",
+                "name": "flag?",
+                "condition": "__flag__",
+            }
+        },
+    }
+
+
+_SEAM = "Extracted at the compile target's adapter seam from __record__.flag."
+
+
+def test_routing_variable_written_by_a_binding_is_produced() -> None:
+    playbook = _routing_playbook({"type": "boolean", "external": False})
+    assert _check_routing("p", playbook, {"__flag__"}) == []
+
+
+def test_external_routing_variable_is_produced() -> None:
+    playbook = _routing_playbook({"type": "boolean", "external": True})
+    assert _check_routing("p", playbook, set()) == []
+
+
+def test_seam_source_written_by_a_binding_produces_the_variable() -> None:
+    playbook = _routing_playbook(
+        {"type": "boolean", "external": False, "description": _SEAM}
+    )
+    assert _check_routing("p", playbook, {"__record__"}) == []
+
+
+def test_external_seam_source_produces_the_variable() -> None:
+    playbook = _routing_playbook(
+        {"type": "boolean", "external": False, "description": _SEAM},
+        extra={"__record__": {"type": "dictionary", "external": True}},
+    )
+    assert _check_routing("p", playbook, set()) == []
+
+
+def test_seam_wording_survives_a_folded_line_break() -> None:
+    folded = "Extracted at the compile target's adapter\nseam from\n  __record__.flag."
+    playbook = _routing_playbook(
+        {"type": "boolean", "external": False, "description": folded}
+    )
+    assert _check_routing("p", playbook, {"__record__"}) == []
+
+
+def test_seam_source_nothing_produces_is_a_finding() -> None:
+    playbook = _routing_playbook(
+        {"type": "boolean", "external": False, "description": _SEAM}
+    )
+    (finding,) = _check_routing("p", playbook, set())
+    assert finding.code == "unwritten_condition_variable"
+    assert finding.severity == "SOFT"
+    assert "__record__" in finding.message
+
+
+def test_routing_variable_with_no_source_is_a_finding() -> None:
+    playbook = _routing_playbook(
+        {"type": "boolean", "external": False, "description": "Set upstream."}
+    )
+    (finding,) = _check_routing("p", playbook, set())
+    assert finding.message.startswith("__flag__:")
+    assert "names no adapter-seam source" in finding.message
+
+
+def test_switch_condition_is_checked_on_its_switch_field() -> None:
+    playbook = {
+        "playbook_variables": {"__band__": {"type": "string", "external": False}},
+        "workflow": {
+            "switch-condition--1": {
+                "type": "switch-condition",
+                "name": "route",
+                "switch": "__band__",
+            }
+        },
+    }
+    assert len(_check_routing("p", playbook, set())) == 1
+    assert _check_routing("p", playbook, {"__band__"}) == []
 
 
 def test_finding_codes_are_partitioned() -> None:

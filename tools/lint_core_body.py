@@ -42,16 +42,27 @@ remained, and the codes were promoted here as that issue prescribed.
 
 * ``unwritten_condition_variable`` — an ``if-condition``,
   ``while-condition`` or ``switch-condition`` step routes on a ``__var__``
-  that no step's ``core_body.out`` writes and that is not declared
-  ``external: true``. The branch then depends on a value nothing in the
-  playbook produces, so the compiled workflow cannot take it on evidence.
+  that nothing in the playbook produces. A routing variable is produced
+  when one of three things holds:
+
+  1. a step's ``core_body.out`` writes it;
+  2. it is declared ``external: true``;
+  3. its description names an adapter-seam source, in the house wording
+     ``Extracted at the compile target's adapter seam from
+     __source__.field``, and ``__source__`` itself satisfies 1 or 2.
+
+  The third is the catalogue's convention for a bare value that a step's
+  primitive returns inside an envelope: the compile target's adapter lifts
+  the field out. The linter reads the convention from the description
+  because that is the only place it is written down. It checks that the
+  named source is produced; it does not check that the field exists on it.
 
 It is SOFT for the reason the three above once were: each instance needs
-a content decision (bind a primitive that returns the bare value, or
-declare the variable external), and #1089 found the pattern across the
-catalogue. The instances are pinned one by one in
-``tests/content/test_core_body_lint.py``, so a new one fails the suite and
-a fixed one has to be removed from the pin in the same change.
+a content decision (bind a primitive, declare the variable external, or
+name the seam source). #1089 found the first one. The instances are pinned
+one by one in ``tests/content/test_core_body_lint.py``, so a new one fails
+the suite and a fixed one has to be removed from the pin in the same
+change.
 
 Usage:
 
@@ -96,6 +107,12 @@ SOFT = ("unwritten_condition_variable",)
 
 VAR_RE = re.compile(r"^__[a-z0-9_]+__$")
 VAR_TOKEN_RE = re.compile(r"__[a-z0-9_]+__")
+# The house wording for a bare value lifted out of a step's result envelope:
+# "Extracted at the compile target's adapter seam from __source__.field".
+# A few descriptions shorten it to "extracted from __source__".
+SEAM_SOURCE_RE = re.compile(
+    r"(?:adapter\s+seam|[Ee]xtracted)\s+from\s+(__[a-z0-9_]+__)"
+)
 
 # CACAO step types that route, and the field carrying what they route on.
 _ROUTING_FIELDS = {
@@ -234,13 +251,21 @@ def _ensure_importable(root: Path) -> None:
 
 
 def _check_routing(slug: str, playbook: dict, written: set[str]) -> list[Finding]:
-    """Flag routing steps whose variable nothing writes.
+    """Flag routing steps whose variable nothing in the playbook produces.
 
     ``written`` is every ``core_body.out`` in the playbook. A variable
     declared ``external: true`` is supplied by the operator or the runtime
-    and needs no writer.
+    and needs no writer. A variable whose description names an
+    adapter-seam source is produced when that source is.
     """
     variables = playbook.get("playbook_variables") or {}
+
+    def produced(name: str) -> bool:
+        declared = variables.get(name)
+        return name in written or (
+            isinstance(declared, dict) and declared.get("external") is True
+        )
+
     out: list[Finding] = []
     for step in (playbook.get("workflow") or {}).values():
         if not isinstance(step, dict):
@@ -249,20 +274,37 @@ def _check_routing(slug: str, playbook: dict, written: set[str]) -> list[Finding
         if not field:
             continue
         for var in VAR_TOKEN_RE.findall(str(step.get(field) or "")):
+            if produced(var):
+                continue
             declared = variables.get(var)
-            if var in written:
+            description = " ".join(
+                str((declared or {}).get("description") or "").split()
+            ) if isinstance(declared, dict) else ""
+            seam = SEAM_SOURCE_RE.search(description)
+            if seam and produced(seam.group(1)):
                 continue
-            if isinstance(declared, dict) and declared.get("external") is True:
-                continue
+            if seam:
+                why = (
+                    f"its description names the adapter-seam source "
+                    f"{seam.group(1)}, which no step's core_body writes and "
+                    f"which is not declared external"
+                )
+            else:
+                why = (
+                    "no step's core_body writes it, it is not declared "
+                    "external, and its description names no adapter-seam "
+                    "source"
+                )
             out.append(
                 Finding(
                     slug,
                     step.get("name") or "?",
                     "unwritten_condition_variable",
                     "SOFT",
-                    f"{var}: the {step.get('type')} routes on it, but no step's "
-                    f"core_body writes it and it is not declared external. Bind "
-                    f"a primitive whose 'out' is {var}, or declare it external.",
+                    f"{var}: the {step.get('type')} routes on it, but {why}. "
+                    f"Bind a primitive whose 'out' is {var}, declare it "
+                    f"external, or name the produced variable it is extracted "
+                    f"from.",
                 )
             )
     return out
