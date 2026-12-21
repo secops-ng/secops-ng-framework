@@ -63,19 +63,25 @@ def test_bindings_are_actually_present() -> None:
 # not an allowlist to grow: remove a row when the playbook binds a primitive,
 # declares the variable external, or names the seam source.
 #
-# ``alert_triage`` left this list in two steps. ``__benign_or_seen__`` had no
-# source at all until the enrich step was bound to ``evaluate_suppression``.
-# ``__priority__`` had a source, ``__priority_verdict__.priority``, that its
-# description did not name.
+# The three rows left are all in playbooks whose producing step has no
+# ``core_body`` yet, so there is nothing to name as a source. Each leaves
+# with its playbook's CORE-WIRE:
+#
+# * ``threat_intel_ingest`` — primitives exist; the wire is #1065, which
+#   waits on the topology decision in #1062.
+# * ``executive_metrics`` and ``on_call_rotation`` — no primitives yet; both
+#   are in the bind-wire-or-park triage of #921.
+#
+# What left, and how: ``alert_triage.__benign_or_seen__`` gained a binding;
+# ``alert_triage.__priority__``, ``incident_management.__significant__`` and
+# both ``vuln_intake`` variables named the verdict they are extracted from;
+# ``incident_management.__final_report_ready__`` was declared external,
+# because it is the operator's own determination and no step computes it.
 KNOWN_UNWRITTEN_CONDITION_VARIABLES = frozenset(
     {
         ("executive_metrics", "__breach_band_hit__"),
-        ("incident_management", "__final_report_ready__"),
-        ("incident_management", "__significant__"),
         ("on_call_rotation", "__handoff_window__"),
         ("threat_intel_ingest", "__high_confidence__"),
-        ("vuln_intake", "__actively_exploited__"),
-        ("vuln_intake", "__severity__"),
     }
 )
 
@@ -127,6 +133,33 @@ def test_alert_triage_routing_variables_are_produced() -> None:
         for f in findings
         if f.slug == "alert_triage" and f.code == "unwritten_condition_variable"
     ]
+
+
+def test_every_bound_playbook_produces_its_routing_variables() -> None:
+    """A playbook with at least one binding has no unproduced routing variable.
+
+    The pinned rows are all in playbooks with no ``core_body`` at all. Once a
+    playbook binds any step, its routing variables must be produced in the
+    same change, so the pin cannot become a parking place for bound content.
+    """
+    from compilers._shared.cacao_parser.extensions import secops_extension
+    from tools.lint_core_body import _canonical_source, _load
+
+    findings, _ = check(REPO_ROOT)
+    flagged = {f.slug for f in findings if f.code == "unwritten_condition_variable"}
+    bound = set()
+    for slug in flagged:
+        playbook = _load(_canonical_source(REPO_ROOT, slug))
+        if any(
+            isinstance(step, dict)
+            and (secops_extension(step) or {}).get("core_body")
+            for step in (playbook.get("workflow") or {}).values()
+        ):
+            bound.add(slug)
+    assert not bound, (
+        f"{sorted(bound)} bind primitives but still route on a variable "
+        "nothing produces"
+    )
 
 
 def _routing_playbook(variable: dict, *, extra: dict | None = None) -> dict:

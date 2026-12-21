@@ -11,7 +11,7 @@
   ],
   "created_by": "identity--5ec075c0-5ec0-475c-85ec-075c05ec075c",
   "created": "2026-06-06T00:00:00Z",
-  "modified": "2026-08-03T00:00:00Z",
+  "modified": "2026-12-19T00:00:00Z",
   "labels": [
     "incident_management",
     "incident-timeline",
@@ -61,12 +61,12 @@
     },
     "__significant__": {
       "type": "boolean",
-      "description": "Whether the intake event meets the NIS2 Article 23(3) significance threshold. Deterministic classification — produced by the classify-significance action.",
+      "description": "Whether the intake event meets the NIS2 Article 23(3) significance threshold. Deterministic classification — produced by the classify-significance action. Extracted at the compile target's adapter seam from __classification_verdict__.significant.",
       "external": false
     },
     "__cross_border__": {
       "type": "boolean",
-      "description": "Whether the incident has cross-border impact under NIS2 Article 23(6). Deterministic classification — produced by the classify-significance action.",
+      "description": "Whether the incident has cross-border impact under NIS2 Article 23(6). Deterministic classification — produced by the classify-significance action. Extracted at the compile target's adapter seam from __classification_verdict__.cross_border.",
       "external": false
     },
     "__timeline_handle__": {
@@ -86,8 +86,8 @@
     },
     "__final_report_ready__": {
       "type": "boolean",
-      "description": "Whether the root-cause analysis and applied-mitigations narrative for the final report are complete before the one-month boundary. Determines whether the workflow submits the final report or closes out with a deferred-final-report marker on the timeline (the deferred case is closed under the same timeline; the late final-report submission ships through a separate operator-driven re-entry that is out of scope for this card).",
-      "external": false
+      "description": "Operator-supplied: whether the root-cause analysis and applied-mitigations narrative for the final report are complete before the one-month boundary. No step computes it; the operator sets it when the material is ready or the boundary is reached. Determines whether the workflow submits the final report or closes out with a deferred-final-report marker on the timeline (the deferred case is closed under the same timeline; the late final-report submission ships through a separate operator-driven re-entry that is out of scope for this card).",
+      "external": true
     },
     "__final_report_event_id__": {
       "type": "string",
@@ -487,7 +487,7 @@
   "playbook_extensions": {
     "extension-definition--4f4cc5db-ab05-5939-b7af-58a7082d081a": {
       "stable_id": "playbook.incident_management@v1",
-      "content_version": "1.0.0",
+      "content_version": "1.1.0",
       "maturity": "stable",
       "compile_targets": [
         "n8n",
