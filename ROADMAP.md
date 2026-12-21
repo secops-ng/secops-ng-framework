@@ -2554,6 +2554,30 @@ one playbook's provenance.
     every arrangement registered compliant or not, the Art. 28(7)
     termination grounds identified and never acted on, and the Art. 28(8)
     exit strategy's readiness attested every cycle).
+  - CORE-PRIM — #1077 (`dora_ict_risk_selfassess`: primitives for all
+    four action steps, from none, against Regulation (EU) 2022/2554 Art.
+    6(5) and Chapter II; a review names its Art. 6(5) trigger, the
+    articles it leaves out are on the record and `whole_chapter` holds
+    only when none is missing, evidence binds through the DORA mapping
+    atoms with an earlier attestation never counted as its own evidence,
+    only exceptions in force cover, and a missed deadline scores every
+    article `unscored`; the default scope is #1076).
+  - CORE-PRIM — #1078 (`nis2_self_assessment`: primitives for all four
+    action steps, from none, against Directive (EU) 2022/2555 Art. 21(2);
+    all ten points always, a scheduled, on-demand or Art. 32(2)/33(2)
+    supervisory trigger, evidence bound through the NIS2 atoms with an
+    earlier attestation never counted, an index without the playbook's
+    own ten atoms refused, exceptions recorded as meeting a point by
+    other means and never waiving it, and the whole-Article verdict
+    carried beside what it did not count).
+  - CORE-PRIM — #1079 (`cra_srp_notify`: primitives for the Art. 14
+    cascade, from none, against Regulation (EU) 2024/2847; each clock
+    with its basis, one Art. 14(7) coordinator CSIRT for the case, the
+    24-hour and 72-hour deadlines from awareness, the final report 14
+    days after a remedy (14(2)(c)) or one month after the incident
+    notification (14(4)(c)) and never from awareness, each stage's
+    content as the Article lists it, and late receipts recorded, never
+    refused; the topology is #1080).
 
 ## Epic PT — Pattern Library
 
