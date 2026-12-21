@@ -6,8 +6,8 @@ an inbound disclosure, acknowledges the reporter against the CRA
 single-point-of-contact obligation (Annex I §2(5)), correlates the
 affected component against the operator's SBOM and asset inventory
 (Annex I §2(1)), scores the case with CVSS + EPSS, assesses whether
-the disclosure trips the CRA Article 14 actively-exploited or
-severe-incident clock, fires the regulator-notification chain when it
+the disclosure trips the CRA Article 14(1) actively-exploited
+clock, fires the regulator-notification chain when it
 does, and routes the case to a per-severity response branch.
 
 This walkthrough wires the playbook through all three reference

@@ -18,8 +18,8 @@ disclosure (researcher report, vendor advisory, CVE feed hit, or
 internal scan finding), acknowledge the reporter against the CRA
 single-point-of-contact obligation, correlate the affected component
 against the operator's SBOM and asset inventory, score the case with
-CVSS and EPSS, assess whether the disclosure trips the CRA Article 14
-actively-exploited or severe-incident reporting clock, fire the CRA
+CVSS and EPSS, assess whether the disclosure trips the CRA Article 14(1)
+actively-exploited reporting clock, fire the CRA
 regulator-notification chain when it does, and route the case to a
 per-severity response branch (patch and advisory dissemination,
 scheduled remediation, or accept-risk). The purpose is bounded to
@@ -75,8 +75,8 @@ Data subjects:
   the response-branch owner, or the signatory on the CRA
   regulator-notification chain submissions.
 - **Downstream users of the affected component** whose aggregate
-  counts may appear in the CRA Article 14 actively-exploited or
-  severe-incident scoring; the workflow handles counts and
+  counts may appear in the CRA Article 14 actively-exploited
+  scoring; the workflow handles counts and
   category labels, not per-user identifiers, on the regulator-
   facing submissions.
 
@@ -122,8 +122,7 @@ Internal recipients:
   CRA Article 14 timeliness KPIs
   (`kpi.cra_early_warning_on_time@v1`,
   `kpi.cra_notification_72h_on_time@v1`,
-  `kpi.cra_final_report_on_time@v1`,
-  `kpi.cra_severe_incident_on_time@v1`),
+  `kpi.cra_final_report_on_time@v1`),
   `kpi.patch_disseminated_on_time@v1`, and `kpi.mttr_critical@v1`
   — recipient is the aggregated counter, not the per-case
   identifier.
@@ -135,8 +134,8 @@ External / regulator recipients:
   remediation trajectory.
 - The **regulator destination** the operator has configured for the
   CRA Article 14 early warning, the 72-hour notification, and the
-  one-month final report on the actively-exploited or severe-
-  incident clock. As with the incident_management workflow, the
+  14-day final report on the actively-exploited clock. As with the
+  incident_management workflow, the
   destination is operator-supplied through playbook variables —
   the framework ships no default endpoint.
 - The **downstream user population** of the affected component, as
@@ -312,8 +311,8 @@ is sovereignty-first by default per Directive 1, and the operator's
 compile-time bindings are the knobs that can break the scoring.
 
 **Leg A — CRA Article 14 regulator submissions (early warning,
-72-hour notification, one-month final report on actively-exploited
-or severe-incident clocks).**
+72-hour notification, 14-day final report on the actively-exploited
+clock).**
 
 - *Destination class.* The operator's competent authority under
   CRA Article 14 — typically the national CSIRT designated for CRA

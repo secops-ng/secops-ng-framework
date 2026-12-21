@@ -49,7 +49,7 @@ class PlaybookVulnIntakeV1State(TypedDict, total=False):
     # Reference into the operator's asset inventory for the affected component (asset id, SBOM component PURL, or repository path). Populated by the triage step against the operator's CMDB / SBOM service.
     asset_ref: str
     # playbook_variable: __actively_exploited__
-    # Set by the CRA reporting-trigger step: true when the disclosure meets the CRA Article 14(1) actively-exploited definition (in-the-wild exploitation evidence) or the Article 14(3) severe-incident definition, in which case the regulator-notification chain fires ahead of the severity-keyed response so the 24h / 72h / 14d submission timing starts at the same instant the operator becomes aware. Extracted at the compile target's adapter seam from __cra_trigger_verdict__.actively_exploited.
+    # Set by the CRA reporting-trigger step: true when the disclosure meets the CRA Article 14(1) actively-exploited definition (in-the-wild exploitation evidence), in which case the regulator-notification chain fires ahead of the severity-keyed response so the 24h / 72h / 14d submission timing starts at the same instant the operator becomes aware. Extracted at the compile target's adapter seam from __cra_trigger_verdict__.actively_exploited.
     actively_exploited: bool
     # playbook_variable: __cve_id_canonical__
     # Canonical form of __cve_id__ written by canonicalize_case_field at intake (trimmed, upper-cased identifier scheme, stable across reporter formatting). The dedup key and every downstream case reference read this, never the raw __cve_id__.
@@ -145,7 +145,7 @@ async def triage_and_asset_correlation() -> dict[str, object]:
 
 @tool
 async def assess_cra_reporting_trigger(cve_id: str, cvss_vector: str, epss_score: str) -> bool:
-    """Determine whether the disclosure trips the CRA Article 14(1) actively-exploited clock (in-the-wild exploitation evidence — public PoC, observed activity, vendor confirmation) or the Article 14(3) severe-incident clock. Sets __actively_exploited__. The incident-timeline-signals control is the contract for the timestamp set the regulator submissions consume.
+    """Determine whether the disclosure trips the CRA Article 14(1) actively-exploited clock (in-the-wild exploitation evidence — public PoC, observed activity, vendor confirmation). Sets __actively_exploited__. A severe incident under Article 14(3) is not assessed here; it is reported through the cra_srp_notify playbook. The incident-timeline-signals control is the contract for the timestamp set the regulator submissions consume.
 
     CACAO step_id : action--01a17a01-0000-4000-8000-000000000004
     CACAO type    : action
