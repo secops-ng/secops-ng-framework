@@ -97,8 +97,8 @@ Field-level mapping:
 
 The downstream KPIs / KRIs the stream feeds — `kpi.vuln_disclosure_sla@v1`,
 `kri.cvd_intake_aging@v1`, `kpi.patch_disseminated_on_time@v1`, and
-the four CRA-timing KPIs (`kpi.cra_early_warning_on_time@v1`,
-`kpi.cra_severe_incident_on_time@v1`, `kpi.cra_notification_72h_on_time@v1`,
+the three CRA-timing KPIs (`kpi.cra_early_warning_on_time@v1`,
+`kpi.cra_notification_72h_on_time@v1`,
 `kpi.cra_final_report_on_time@v1`) — are referenced from
 [`article-21-2-e.yaml`](./article-21-2-e.yaml) under `metric_refs`.
 
@@ -161,7 +161,7 @@ already on disk:
 - **CRA Article 14** (manufacturer reporting obligations on actively
   exploited vulnerabilities and severe incidents) — anchored at
   [`content/mappings/cra/article-14-and-annex-i.yaml`](../cra/article-14-and-annex-i.yaml);
-  the four CRA-timing KPIs referenced above are the metric carriers
+  the three CRA-timing KPIs referenced above are the metric carriers
   on that side.
 
 Extending the crosswalk — promoting per-field equivalence between

@@ -11,6 +11,9 @@ Covers:
 * SuppressionWindow.is_seen verdicts: no prior, inside window, outside
   window, future-stamped prior, naive-datetime rejection.
 * Window construction rejects non-positive / non-timedelta inputs.
+* evaluate_suppression, the entry point the enrich step binds: seen
+  inside and outside the window, never seen, known-benign rule, stale
+  observation, malformed observation, naive instants.
 """
 
 from __future__ import annotations
@@ -22,9 +25,12 @@ import pytest
 
 from content.playbooks.alert_triage.primitives import (
     SeenRecord,
+    StaleSuppressionObservationError,
+    SuppressionObservationError,
     SuppressionVerdict,
     SuppressionWindow,
     canonical_seen_key,
+    evaluate_suppression,
 )
 
 
@@ -256,3 +262,152 @@ class TestIsSeen:
         )
         v = sw.is_seen(**_FIELDS, now=_NOW)
         assert v.seen_key == expected
+
+
+# ---------------------------------------------------------------------------
+# evaluate_suppression — the bound entry point
+# ---------------------------------------------------------------------------
+
+_EVAL_ALERT = {
+    "detection_rule_id": "rule.cred-access.brute-force-ssh",
+    "subject_ref": "identity:analyst-7c2@example.org",
+    "asset_ref": "host:ip-10-0-0-12.eu-west-1.example.org",
+    "classification": "credential-access",
+}
+_EVAL_AT = "2026-06-01T12:00:00+00:00"
+_EVAL_WINDOW = 3600
+
+
+def _eval_observation(**overrides):
+    base = {
+        "seen_key": canonical_seen_key(**_EVAL_ALERT),
+        "prior_case": None,
+        "known_benign_rule_ref": None,
+    }
+    base.update(overrides)
+    return base
+
+
+def _evaluate(observation, *, window_seconds=_EVAL_WINDOW, evaluated_at=_EVAL_AT, **fields):
+    return evaluate_suppression(
+        **{**_EVAL_ALERT, **fields},
+        suppression_observation=observation,
+        window_seconds=window_seconds,
+        evaluated_at=evaluated_at,
+    )
+
+
+class TestEvaluateSuppression:
+    def test_never_seen_is_not_suppressed(self):
+        assert _evaluate(_eval_observation()) is False
+
+    def test_prior_case_inside_window_is_suppressed(self):
+        prior = {"case_ref": "case-41", "first_seen_at": "2026-06-01T11:30:00+00:00"}
+        assert _evaluate(_eval_observation(prior_case=prior)) is True
+
+    def test_prior_case_outside_window_is_not_suppressed(self):
+        prior = {"case_ref": "case-41", "first_seen_at": "2026-06-01T10:00:00+00:00"}
+        assert _evaluate(_eval_observation(prior_case=prior)) is False
+
+    def test_window_is_half_open_at_the_right_edge(self):
+        prior = {"case_ref": "case-41", "first_seen_at": "2026-06-01T11:00:00+00:00"}
+        assert _evaluate(_eval_observation(prior_case=prior)) is False
+
+    def test_zulu_suffix_is_accepted(self):
+        prior = {"case_ref": "case-41", "first_seen_at": "2026-06-01T11:30:00Z"}
+        assert _evaluate(_eval_observation(prior_case=prior), evaluated_at="2026-06-01T12:00:00Z") is True
+
+    def test_known_benign_rule_suppresses_without_a_prior_case(self):
+        assert _evaluate(_eval_observation(known_benign_rule_ref="benign.scheduled-scan")) is True
+
+    def test_returns_a_bare_boolean(self):
+        # The if-condition and the n8n IF comparator read a bare boolean.
+        assert type(_evaluate(_eval_observation())) is bool
+
+    def test_cosmetic_variants_share_one_eval_observation(self):
+        observation = _eval_observation(
+            prior_case={"case_ref": "case-41", "first_seen_at": "2026-06-01T11:59:00+00:00"}
+        )
+        assert _evaluate(observation, subject_ref="  IDENTITY:Analyst-7C2@Example.org ") is True
+
+    def test_observation_for_another_key_is_stale(self):
+        with pytest.raises(StaleSuppressionObservationError):
+            _evaluate(_eval_observation(), asset_ref="host:another.example.org")
+
+    def test_stale_is_an_observation_error_and_a_value_error(self):
+        assert issubclass(StaleSuppressionObservationError, SuppressionObservationError)
+        assert issubclass(SuppressionObservationError, ValueError)
+
+    def test_missing_seen_key_is_stale_not_unseen(self):
+        observation = _eval_observation()
+        del observation["seen_key"]
+        with pytest.raises(StaleSuppressionObservationError):
+            _evaluate(observation)
+
+    @pytest.mark.parametrize(
+        "observation",
+        [
+            None,
+            "not-a-mapping",
+            ["seen_key"],
+        ],
+    )
+    def test_non_mapping_observation_is_rejected(self, observation):
+        with pytest.raises(SuppressionObservationError):
+            _evaluate(observation)
+
+    @pytest.mark.parametrize(
+        "overrides",
+        [
+            {"prior_case": "case-41"},
+            {"prior_case": {"first_seen_at": "2026-06-01T11:30:00+00:00"}},
+            {"prior_case": {"case_ref": " ", "first_seen_at": "2026-06-01T11:30:00+00:00"}},
+            {"prior_case": {"case_ref": "case-41"}},
+            {"prior_case": {"case_ref": "case-41", "first_seen_at": "yesterday"}},
+            {"known_benign_rule_ref": ""},
+            {"known_benign_rule_ref": True},
+        ],
+    )
+    def test_malformed_observation_fields_are_rejected(self, overrides):
+        with pytest.raises(SuppressionObservationError):
+            _evaluate(_eval_observation(**overrides))
+
+    @pytest.mark.parametrize("window_seconds", [0, -1, True, 3600.0, "3600", None])
+    def test_window_must_be_a_positive_integer(self, window_seconds):
+        with pytest.raises(SuppressionObservationError):
+            _evaluate(_eval_observation(), window_seconds=window_seconds)
+
+    @pytest.mark.parametrize("evaluated_at", ["", None, "noon", 1780315200])
+    def test_malformed_evaluated_at_is_rejected(self, evaluated_at):
+        with pytest.raises(SuppressionObservationError):
+            _evaluate(_eval_observation(), evaluated_at=evaluated_at)
+
+    def test_naive_evaluated_at_is_rejected(self):
+        with pytest.raises(ValueError):
+            _evaluate(_eval_observation(), evaluated_at="2026-06-01T12:00:00")
+
+    def test_naive_evaluated_at_is_rejected_even_when_a_benign_rule_matched(self):
+        with pytest.raises(ValueError):
+            _evaluate(
+                _eval_observation(known_benign_rule_ref="benign.scheduled-scan"),
+                evaluated_at="2026-06-01T12:00:00",
+            )
+
+    def test_naive_first_seen_at_is_rejected(self):
+        prior = {"case_ref": "case-41", "first_seen_at": "2026-06-01T11:30:00"}
+        with pytest.raises(ValueError):
+            _evaluate(_eval_observation(prior_case=prior))
+
+    def test_empty_seen_key_field_is_rejected(self):
+        with pytest.raises(ValueError):
+            _evaluate(_eval_observation(), classification="   ")
+
+    def test_agrees_with_the_window_helper(self):
+        first_seen = datetime(2026, 6, 1, 11, 30, tzinfo=timezone.utc)
+        window = SuppressionWindow(
+            window=timedelta(seconds=_EVAL_WINDOW),
+            lookup=lambda _key: SeenRecord(case_ref="case-41", first_seen_at=first_seen),
+        )
+        verdict = window.is_seen(**_EVAL_ALERT, now=datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc))
+        prior = {"case_ref": "case-41", "first_seen_at": first_seen.isoformat()}
+        assert _evaluate(_eval_observation(prior_case=prior)) is verdict.suppressed

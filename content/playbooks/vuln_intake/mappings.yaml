@@ -96,9 +96,8 @@ oscal:
     url: https://csrc.nist.gov/projects/risk-management/sp800-53-controls/release-search#!/control?version=5.1&number=IR-6
     notes: >-
       Covers the CRA Article 14 regulator-notification chain: the
-      24-hour early-warning, the 72-hour notification, the 14-day
-      final report, and the severe-incident notification fired when
-      the actively-exploited or severe-incident branch is taken.
+      24-hour early-warning, the 72-hour notification, and the 14-day
+      final report fired when the actively-exploited branch is taken.
 
   - oscal_catalog: NIST SP 800-53 Rev. 5
     control_id: CM-8
@@ -173,7 +172,7 @@ ocsf:
   # inbound disclosure (researcher report, advisory, CVE feed hit,
   # or internal scan finding). The CRA regulator-notification chain
   # emits Compliance Finding (class_uid 2003) records keyed to the
-  # 24h / 72h / 14d / severe-incident artefacts; an operator-issued
+  # 24h / 72h / 14d artefacts; an operator-issued
   # advisory is treated as a downstream materialisation, not a
   # separate OCSF class binding.
   - id: telemetry.ocsf.vulnerability_finding@v1
@@ -201,8 +200,8 @@ ocsf:
     notes: >-
       Emitted by the regulator-notification chain (CRA Art. 14):
       one Compliance Finding per 24-hour early-warning, 72-hour
-      notification, 14-day final report, and severe-incident
-      notification, keyed to the case so the timeline-signal
+      notification, and 14-day final report, keyed to the case so
+      the timeline-signal
       controls can audit on-time-delivery KPIs. Schema:
       https://schema.ocsf.io/1.3.0/classes/compliance_finding
 

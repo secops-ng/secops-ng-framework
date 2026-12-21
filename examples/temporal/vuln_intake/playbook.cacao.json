@@ -3,7 +3,7 @@
   "spec_version": "cacao-2.0",
   "id": "playbook--01a17a01-0000-4000-8000-000000000001",
   "name": "Vulnerability intake",
-  "description": "Coordinated vulnerability disclosure (CVD) intake playbook for CRA-aligned operators. Receives an inbound disclosure (researcher report, vendor advisory, CVE feed hit, or internal scan finding), acknowledges the reporter against the CRA single-point-of-contact obligation, correlates the affected component against the operator's SBOM and asset inventory, scores the case with CVSS / EPSS, assesses whether the disclosure trips the CRA Article 14 actively-exploited or severe-incident reporting clock, fires the CRA regulator-notification chain when it does, and routes the case to a per-severity response branch (patch + advisory dissemination, scheduled remediation, or accept-risk). CACAO v2 + SecOps-NG content-model extensions so operators compile to the orchestrator they already run (n8n, Temporal, LangGraph, or community targets).",
+  "description": "Coordinated vulnerability disclosure (CVD) intake playbook for CRA-aligned operators. Receives an inbound disclosure (researcher report, vendor advisory, CVE feed hit, or internal scan finding), acknowledges the reporter against the CRA single-point-of-contact obligation, correlates the affected component against the operator's SBOM and asset inventory, scores the case with CVSS / EPSS, assesses whether the disclosure trips the CRA Article 14(1) actively-exploited reporting clock, fires the CRA regulator-notification chain when it does, and routes the case to a per-severity response branch (patch + advisory dissemination, scheduled remediation, or accept-risk). CACAO v2 + SecOps-NG content-model extensions so operators compile to the orchestrator they already run (n8n, Temporal, LangGraph, or community targets).",
   "playbook_types": [
     "notification",
     "investigation",
@@ -11,7 +11,7 @@
   ],
   "created_by": "identity--c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0",
   "created": "2026-05-30T00:00:00Z",
-  "modified": "2026-08-03T00:00:00Z",
+  "modified": "2026-12-21T00:00:00Z",
   "valid_from": "2026-05-30T00:00:00Z",
   "labels": [
     "cra",
@@ -32,7 +32,7 @@
     },
     "__severity__": {
       "type": "string",
-      "description": "Triage severity derived from CVSS base / temporal score and EPSS exploit-probability band. One of: critical, high, medium, low, info.",
+      "description": "Triage severity derived from CVSS base / temporal score and EPSS exploit-probability band. One of: critical, high, medium, low, info. Extracted at the compile target's adapter seam from __severity_verdict__.severity.",
       "external": false
     },
     "__cvss_vector__": {
@@ -52,7 +52,7 @@
     },
     "__actively_exploited__": {
       "type": "boolean",
-      "description": "Set by the CRA reporting-trigger step: true when the disclosure meets the CRA Article 14(1) actively-exploited definition (in-the-wild exploitation evidence) or the Article 14(3) severe-incident definition, in which case the regulator-notification chain fires ahead of the severity-keyed response so the 24h / 72h / 14d submission timing starts at the same instant the operator becomes aware.",
+      "description": "Set by the CRA reporting-trigger step: true when the disclosure meets the CRA Article 14(1) actively-exploited definition (in-the-wild exploitation evidence), in which case the regulator-notification chain fires ahead of the severity-keyed response so the 24h / 72h / 14d submission timing starts at the same instant the operator becomes aware. Extracted at the compile target's adapter seam from __cra_trigger_verdict__.actively_exploited.",
       "external": false
     },
     "__cve_id_canonical__": {
@@ -231,7 +231,7 @@
     "action--01a17a01-0000-4000-8000-000000000004": {
       "type": "action",
       "name": "assess CRA reporting trigger",
-      "description": "Determine whether the disclosure trips the CRA Article 14(1) actively-exploited clock (in-the-wild exploitation evidence — public PoC, observed activity, vendor confirmation) or the Article 14(3) severe-incident clock. Sets __actively_exploited__. The incident-timeline-signals control is the contract for the timestamp set the regulator submissions consume.",
+      "description": "Determine whether the disclosure trips the CRA Article 14(1) actively-exploited clock (in-the-wild exploitation evidence — public PoC, observed activity, vendor confirmation). Sets __actively_exploited__. A severe incident under Article 14(3) is not assessed here; it is reported through the cra_srp_notify playbook. The incident-timeline-signals control is the contract for the timestamp set the regulator submissions consume.",
       "on_completion": "if-condition--01a17a01-0000-4000-8000-000000000005",
       "in_args": [
         "__cve_id__",
@@ -306,8 +306,7 @@
           "metric_refs": [
             "kpi.cra_early_warning_on_time@v1",
             "kpi.cra_notification_72h_on_time@v1",
-            "kpi.cra_final_report_on_time@v1",
-            "kpi.cra_severe_incident_on_time@v1"
+            "kpi.cra_final_report_on_time@v1"
           ],
           "core_body": {
             "primitive": "content.playbooks.vuln_intake.primitives.cra_trigger.build_notification_chain",
@@ -494,7 +493,7 @@
   "playbook_extensions": {
     "extension-definition--4f4cc5db-ab05-5939-b7af-58a7082d081a": {
       "stable_id": "playbook.vuln_intake@v1",
-      "content_version": "1.0.0",
+      "content_version": "1.1.0",
       "maturity": "stable",
       "compile_targets": [
         "n8n",
@@ -518,14 +517,13 @@
         "kpi.cra_early_warning_on_time@v1",
         "kpi.cra_notification_72h_on_time@v1",
         "kpi.cra_final_report_on_time@v1",
-        "kpi.cra_severe_incident_on_time@v1",
         "kpi.patch_disseminated_on_time@v1",
         "kpi.mttr_critical@v1"
       ],
       "sources": [
         "OASIS CACAO v2.0 specification — workflow step types (start, action, if-condition, switch-condition, end), variable conventions, x_ extension namespace",
         "Cyber Resilience Act (EU) 2024/2847, Annex I §2 — coordinated vulnerability disclosure policy, SBOM, and security-update obligations",
-        "Cyber Resilience Act (EU) 2024/2847, Article 14 — early-warning (24h), notification (72h), final report (14d), severe-incident reporting",
+        "Cyber Resilience Act (EU) 2024/2847, Article 14(1)–(2) — actively exploited vulnerability: early-warning (24h), notification (72h), final report (14d)",
         "NIS2 Directive (EU) 2022/2555, Article 21(2)(e) — vulnerability handling and disclosure",
         "DORA Regulation (EU) 2022/2554, Article 9 — ICT risk management framework (vulnerability management)",
         "Commission Delegated Regulation (EU) 2024/1774, Article 10 — JC RTS on ICT risk management (vulnerability management technical standard)",
