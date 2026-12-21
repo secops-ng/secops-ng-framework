@@ -1,6 +1,6 @@
 # dora_tpr_management
 
-CACAO v2 SKELETON playbook operationalising **DORA Chapter V ICT
+`stable` CACAO v2 playbook operationalising **DORA Chapter V ICT
 third-party risk management** for an EU financial entity. Anchored on
 Regulation (EU) 2022/2554 **Article 28** (general principles for the
 use of ICT third-party service providers — the register of
@@ -9,18 +9,18 @@ determination, sub-outsourcing surface, and exit-strategy discipline)
 and **Article 30** (key contractual provisions — the closed clause set
 every ICT third-party contract must carry).
 
-Status: **CORE-PRIM**. Each of the five action steps has a deterministic
-primitive under `primitives/`; the steps are not bound to them yet. See
-Status below.
+Status: **stable**. Each of the five action steps binds a deterministic
+primitive under `primitives/` through `core_body`. See Status below.
 
 ## Status
 
-`maturity: experimental`. All five action steps have a deterministic
-primitive under `primitives/`, each executed directly by
-`tests/playbooks/dora_tpr_management/test_primitives.py`. The steps do
-not bind them yet: binding them through `core_body`, regenerating the
-three reference targets and recomputing the graduation checklist is the
-wire, the next stage.
+`maturity: stable`, `content_version` 1.0.0. All five action steps
+bind a deterministic primitive under `primitives/` through `core_body`,
+each executed directly by
+`tests/playbooks/dora_tpr_management/test_primitives.py`, and the three
+reference targets emit those calls. The graduation checklist recomputes
+green: tier A, 5 of 5 real bindings, zero placeholder bodies, zero blank
+predicates, zero schema errors, zero predicted n8n TODOs.
 
 | Step | Primitive |
 |---|---|
@@ -77,13 +77,24 @@ Decisions the primitives fix, each against the text of Regulation (EU)
   and the Art. 30(3)(f) transition period in the contract. A trigger names
   its Art. 28(7) or 28(8) basis, or the entity's own election.
 
-Owed to the wire, where the variable contract changes: the SKELETON
-describes criticality as operator buckets (`non_critical`, `important`,
-`critical`), an exit-trigger vocabulary (`periodic_review_failure`,
-`contractual_termination`, `provider_insolvency`,
-`regulatory_direction`), a clause set that is not Art. 30's, and a review
-that re-runs the clause check. The wire replaces those descriptions with
-what the primitives implement.
+The wire binds them, and replaces the SKELETON's contract with what the
+primitives implement:
+
+- **Criticality is binary.** `__criticality_determination__` is
+  `critical_or_important` or `not_critical_or_important`, read from
+  `__function_register__`; the SKELETON's operator buckets are gone.
+- **The exit trigger is the Regulation's.** The four Art. 28(7)
+  grounds, the two Art. 28(8) risks, or `operator_election`; unset on a
+  readiness-only cycle, and the exit step runs every cycle.
+- **The clause set is Art. 30's**, read from `__contract_clauses__`
+  clause by clause, and the review reads the register row rather than
+  re-running the clause check.
+- **The contract has 37 variables**: 22 adapter inputs, one envelope
+  per step, and the five identifiers plus the criticality extracted
+  from those envelopes at the adapter seam. Lists ride as JSON strings
+  because CACAO has no list type. The register row and the exit
+  attestation take separate instants (`__register_captured_at__`,
+  `__exit_captured_at__`), so they never share an identifier.
 
 ## Scope boundary
 
@@ -113,66 +124,21 @@ sibling playbooks without absorbing their scope:
 ## Contents
 
 - `playbook.cacao.json` — the CACAO v2 artifact
-  (`playbook.dora_tpr_management@v1`). Pins the five-step topology
-  (`workflow_start → onboarding_risk_assessment →
-  contractual_provisions_check → register_entry → periodic_review →
-  exit_assessment → workflow_end`) plus the per-step
-  `x_secops_ng.control_refs` joins into the SecOps-NG content model.
-  Regulatory anchoring (`dora:art-28`, `dora:art-30`) and the
-  `vendor_assessment` evidence stream stub live in the outbound
-  `mappings.yaml` overlay (below); the CORE-PRIM primitive body wires
-  the same stream.
-- `mappings.yaml` — outbound playbook-mappings overlay. Ships with the
-  OSCAL `SR-3` (Supply Chain Controls and Processes) and `SR-6`
-  (Supplier Assessments and Reviews) anchors, an OCSF API-Activity
-  stub for the register-emission surface, and a `dora: []` placeholder
-  block deferring the inbound wiring to the CORE-EXTEND sibling under
-  `content/mappings/dora/`.
+  (`playbook.dora_tpr_management@v1`): five action steps, each bound to
+  its primitive, linear from `onboarding risk assessment` to
+  `exit assessment`.
+- `primitives/` — the five deterministic primitives the steps bind.
+- `mappings.yaml` — outbound playbook-mappings overlay: the OSCAL
+  `SR-3` (Supply Chain Controls and Processes) and `SR-6` (Supplier
+  Assessments and Reviews) anchors and the OCSF API Activity class.
 
 ## Compile targets
 
-`compile_targets` declares `[n8n, temporal, langgraph]`. Emitted
-artifacts under `examples/{n8n,temporal,langgraph}/dora_tpr_management/`
-land in a follow-on CORE-FANOUT card once the per-step primitives are
-populated. The `SKELETON` layer is intentionally scoped to one
-deliverable per forward-public-hygiene convention: shape the contract,
-defer the content.
-
-## Step outline
-
-1. **onboarding_risk_assessment** — score a candidate ICT third-party
-   service provider against the operator's documented pre-contractual
-   risk-assessment rubric (function criticality, sub-outsourcing chain,
-   data-location, concentration exposure — the axes Article 28(4)
-   names). Sets `__criticality_determination__` and
-   `__risk_assessment_ref__`.
-2. **contractual_provisions_check** — verify the negotiated contract
-   carries the Article 30(2) and 30(3) closed clause set (service
-   description, data-processing locations, exit-strategy obligations,
-   audit rights, termination rights, sub-contracting conditions,
-   service-level descriptions, insolvency and resolution provisions).
-   Records `__clause_check_ref__` with per-clause status
-   present / present_with_deviation / absent.
-3. **register_entry** — compose and publish the Article 28 register-of-
-   information row for the provider, joined to the criticality
-   determination and the accepted-clause set. Content-addressed
-   against `SHA-256(workflow_id|execution_id|captured_at)`. Sets
-   `__register_row_id__`.
-4. **periodic_review** — re-read the register row on the operator's
-   documented review cadence (`__review_window__`) and re-score
-   criticality against the current runtime supply-chain-evidence
-   stream (`__runtime_supply_chain_evidence_ref__`). Sets
-   `__periodic_review_ref__`. Exit is never auto-invoked: when a
-   re-scored criticality crosses an exit-decision threshold, the
-   operator's governance surface consumes the review block to invoke
-   exit_assessment.
-5. **exit_assessment** — discharge the Article 28(8) exit-strategy
-   discipline on a documented `__exit_trigger__` (operator election,
-   periodic-review failure, contractual termination, provider
-   insolvency, regulatory direction). Emits the dated exit-assessment
-   attestation joined to the register row, the risk-assessment block,
-   the clause-check block, and the periodic-review block. Sets
-   `__exit_attestation_id__`.
+`compile_targets` declares `[n8n, temporal, langgraph]`. The compiled
+examples under `examples/{n8n,temporal,langgraph}/dora_tpr_management/`
+call the primitives: five n8n Code nodes, five Temporal activity
+bodies, five LangGraph tools. The cookbook walkthrough is
+[`docs/cookbook/dora_tpr_management.md`](../../../docs/cookbook/dora_tpr_management.md).
 
 ## Regulatory anchors
 
@@ -184,44 +150,33 @@ defer the content.
 | Periodic review + drift detection | DORA Article 28(3) and 28(7)              |
 | Exit-strategy attestation         | DORA Article 28(8)                        |
 
-The inbound wiring at
+The inbound atoms that name this playbook are
+`dora:art-28-third-party-register` in
 [`content/mappings/dora/article-19-and-28.yaml`](../../mappings/dora/article-19-and-28.yaml)
-already carries a `dora:art-28-third-party-register` atom that will
-gain `playbook.dora_tpr_management@v1` in its `playbook_refs:` in the
-CORE-EXTEND sibling; a new `content/mappings/dora/article-30.yaml`
-entry lands in the same CORE-EXTEND sibling for the Article 30 axis.
-The SKELETON is deliberately orphan-tolerant for the G-02 orphan-CI
-7-day grace window.
+and the Art. 30 atom in
+[`content/mappings/dora/article-30.yaml`](../../mappings/dora/article-30.yaml).
 
 ## Operator integration notes
 
-The SKELETON declares the following adapter-bound surfaces the
-operator wires; the CORE-PRIM card lands the reference bindings:
+The operator supplies the adapter inputs and the sinks; the primitives
+hold the rules:
 
-- **Critical-or-important-function register** — the operator's
-  declared register of the business or ICT functions that qualify as
-  critical or important under DORA Article 3(22) and the operator's
-  own governance documentation. Consumed by the onboarding-risk-
-  assessment step to key the criticality determination against the
-  supported function.
-- **Pre-contractual risk-assessment rubric** — the operator's
-  documented rubric with the four axes Article 28(4) names (function
-  criticality, sub-outsourcing chain, data-location, concentration
-  exposure) plus the operator's declared threshold set (typically
-  `{non_critical, important, critical}` with a supporting-critical
-  bucket).
-- **Article 30 clause-shape rubric** — the operator's declared
-  per-clause shape (service description, data-processing locations,
-  exit-strategy obligations, audit rights, termination rights,
-  sub-contracting conditions, service-level descriptions, insolvency
-  and resolution provisions) the clause-presence check reads against.
-- **Register sink** — the operator's evidence store the Article 28
-  register row is published to, with the content-addressed filename
-  derived from the artifact_id.
-- **Exit-strategy discipline** — the operator's declared exit-strategy
-  playbook for critical-or-important-function ICT third-party service
-  providers; the exit-assessment step emits the attestation that
-  discharges the Article 28(8) obligation on the operator side.
+- **Function register** — the operator's register of functions, each
+  critical or important or not under DORA Article 3(22). Read at
+  onboarding and again at every review.
+- **What the entity knows about the provider** — establishment,
+  service and data locations, substitutability, closely connected
+  providers, subcontracting, and its own Art. 28(4) determinations.
+- **The contract read against Art. 30** — a status per clause, from
+  the operator's reviewer or contract-analysis tool.
+- **Register sink** — the evidence store the register row is published
+  to; mapping it onto the register of information templates of
+  Implementing Regulation (EU) 2024/2956 happens there.
+- **Review inputs** — the runtime supply-chain verdicts, material
+  changes, provider breaches and whether supervision is impeded.
+- **Exit strategy** — the entity's plan for the arrangement and its
+  test and review dates; the exit step attests its readiness every
+  cycle.
 
 Third-party risk on the DORA Chapter V surface is a governance
 infrastructure discipline for EU financial operators: the register,

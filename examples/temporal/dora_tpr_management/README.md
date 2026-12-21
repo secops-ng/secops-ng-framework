@@ -3,10 +3,10 @@
 Worked example: the `playbook.dora_tpr_management@v1` CACAO v2
 playbook compiled by the Temporal reference compiler. Operators who
 already run Temporal can import `workflow.temporal.py` into their
-worker module to see the topology the emitter produces; binding the
-activity bodies to real connectors (vendor register, contract
-repository, criticality-scoring inputs, exit-strategy documentation
-store, periodic-review signal source) is the operator's job.
+worker module to see the topology the emitter produces. Each activity
+body calls its step's primitive; chaining the activities in the
+workflow's `run` method, feeding the adapter inputs and connecting the
+register and exit-attestation sinks is the operator's job.
 
 ## Source
 
