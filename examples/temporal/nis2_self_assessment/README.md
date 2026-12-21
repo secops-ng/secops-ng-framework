@@ -3,10 +3,11 @@
 Worked example: the `nis2_self_assessment` CACAO v2 playbook compiled
 by the Temporal reference compiler. Operators who already run Temporal
 can import `workflow.temporal.py` into their worker module to see the
-topology the emitter produces; binding the activity bodies to real
-connectors (evidence-store adapter, per-clause coverage rubric, dated
-attestation artifact template, and the operator's authoritative
-Article-21(2) sub-clause mapping) is the operator's job.
+topology the emitter produces. Each activity body calls its step's
+primitive; chaining the activities in the workflow's `run` method,
+feeding the adapter inputs (evidence records, atom index, freshness
+thresholds, exception register) and connecting the attestation sink is
+the operator's job.
 
 This worked example pins the Temporal leg (target 1 of 3) of the
 cross-target parity lane for the `nis2_self_assessment` playbook
@@ -45,7 +46,7 @@ re-emits `workflow.temporal.py` via `tools.compile --target temporal`.
 
 ## Status
 
-CORE — the Temporal artifact ships byte-deterministic from the
-canonical CACAO source. Activity bodies remain `NotImplementedError`
-stubs by design; the operator-facing attestation-report renderer and
-community cookbook CORE entry land in the EXTEND tier.
+`stable`. All four activity bodies call their primitive; the workflow's
+`run` method stays a stub for the operator to chain them. The artifact
+is byte-deterministic from the canonical CACAO source, and the golden
+test fails the suite if it drifts.

@@ -17,37 +17,145 @@
               "name": "__assessment_window__",
               "type": "string",
               "value": "",
-              "description": "Identifier of the self-assessment window this run discharges (scheduled-cadence reference, on-demand attestation reference, or operator-initiated trigger such as a supervisory-authority request). Names which self-assessment cohort the run reports against rather than the run's wall-clock time; the wall-clock instant lives on the attestation artifact itself."
+              "description": "Reference naming the self-assessment cohort this run reports against (for example window:2026-annual), not the run's wall-clock time."
             },
             {
-              "name": "__clause_atoms__",
+              "name": "__window_start__",
               "type": "string",
               "value": "",
-              "description": "Identifier of the resolved sub-clause atom set the report addresses. Always the ten Art. 21(2)(a\u2013j) atoms (mapping ids nis2:art-21-2-a through nis2:art-21-2-j) as declared in content/playbooks/nis2_self_assessment/mappings.yaml. Populated by collect_clause_evidence so the downstream map / score / report steps read against a stable atom set for the window."
+              "description": "Inclusive start of the window, a Zulu instant."
+            },
+            {
+              "name": "__window_end__",
+              "type": "string",
+              "value": "",
+              "description": "Inclusive end of the window, a Zulu instant."
+            },
+            {
+              "name": "__trigger__",
+              "type": "string",
+              "value": "",
+              "description": "Why the run happens: scheduled_review (on the cadence the operator documents), on_demand, or supervisory_request."
+            },
+            {
+              "name": "__trigger_ref__",
+              "type": "string",
+              "value": "",
+              "description": "The on-demand or supervisory request behind the run; left unset exactly for a scheduled_review."
+            },
+            {
+              "name": "__evidence_records__",
+              "type": "string",
+              "value": "",
+              "description": "The evidence store's records for the window as a JSON list (CACAO has no list type): each with its evidence_ref, the stable id of the playbook that produced it, and its captured_at. A record without attribution is refused, not dropped."
+            },
+            {
+              "name": "__collected_at__",
+              "type": "string",
+              "value": "",
+              "description": "When the evidence was collected, a Zulu instant not before the window end."
+            },
+            {
+              "name": "__atom_index__",
+              "type": "string",
+              "value": "",
+              "description": "The NIS2 mapping atoms as a JSON list of {atom_id, article, playbook_refs}, built from the parsed content/mappings/nis2/*.yaml documents by primitives.mapping.atom_index_from_mappings. Supplied by the adapter from the corpus as it stands; the map step refuses an index that lacks any of the playbook's own ten atoms."
+            },
+            {
+              "name": "__playbook_overlays__",
+              "type": "object",
+              "value": "",
+              "description": "Optional content-model refs (control_refs, telemetry_refs, metric_refs) per producing playbook stable id, carried onto that playbook's records; may be empty."
+            },
+            {
+              "name": "__freshness_days__",
+              "type": "object",
+              "value": "",
+              "description": "The operator's freshness threshold in days for each of the ten points a to j; the rubric is refused unless every point has one."
+            },
+            {
+              "name": "__exceptions__",
+              "type": "string",
+              "value": "",
+              "description": "The operator's declared exceptions as a JSON list: each names its point, its reference, its compensating measure, when it was approved and when it expires (unset when open-ended). An exception covers an absent point only while it is in force; it does not waive the point."
+            },
+            {
+              "name": "__deadline_missed__",
+              "type": "boolean",
+              "value": "",
+              "description": "True when scoring could not finish inside the operator's self-assessment deadline; every point is then unscored and the verdict counts it as uncovered."
+            },
+            {
+              "name": "__scored_at__",
+              "type": "string",
+              "value": "",
+              "description": "The scoring instant, a Zulu instant."
+            },
+            {
+              "name": "__workflow_id__",
+              "type": "string",
+              "value": "",
+              "description": "Identifier of the workflow, folded into the attestation identifier."
+            },
+            {
+              "name": "__execution_id__",
+              "type": "string",
+              "value": "",
+              "description": "Identifier of this execution, folded into the attestation identifier."
+            },
+            {
+              "name": "__attestation_captured_at__",
+              "type": "string",
+              "value": "",
+              "description": "When the attestation is composed, a Zulu instant folded into the attestation identifier."
+            },
+            {
+              "name": "__evidence_set__",
+              "type": "object",
+              "value": "",
+              "description": "Envelope the collect step emits: the window, the trigger, the ten atoms, the attributed records inside the window, and the records excluded as outside the window or as this playbook's own earlier attestations. __evidence_set_id__ is extracted from it."
             },
             {
               "name": "__evidence_set_id__",
               "type": "string",
               "value": "",
-              "description": "Identifier of the per-clause evidence set the collect step composed for this window: for each of the ten sub-clause atoms, the set of evidence records emitted by the playbooks that discharge that clause (posture snapshots for (a); alert / incident records for (b); backup attestations for (c); supplier attestations for (d); patch and vulnerability evidence for (e); effectiveness snapshots for (f); training and phishing-sim records for (g); crypto-posture records for (h); IAM audit and asset-inventory records for (i); MFA-coverage records for (j)). The set may be empty for a given clause (no evidence emitted in the window) \u2014 the empty case is still carried explicitly so the downstream scoring records absent-uncovered rather than silently dropping the clause."
+              "description": "Identifier of the evidence set."
             },
             {
               "name": "__clause_mapping__",
+              "type": "object",
+              "value": "",
+              "description": "Envelope the map step emits: all ten points, each with the records bound to it and the atoms that bound them, and the unbound evidence. __mapping_id__ is extracted from it."
+            },
+            {
+              "name": "__mapping_id__",
               "type": "string",
               "value": "",
-              "description": "Identifier of the per-clause evidence-to-obligation mapping the map step composed. Each entry binds a collected evidence record to (i) the sub-clause atom it discharges (one of nis2:art-21-2-a through nis2:art-21-2-j), (ii) the playbook slug that produced it, and (iii) the SecOps-NG content-model overlay refs (control_refs, telemetry_refs, metric_refs) that carry across from the producing playbook. The map is best-effort; evidence records that do not bind to a documented sub-clause atom are recorded as unbound and flagged on the report rather than dropped."
+              "description": "Identifier of the evidence-to-clause mapping."
             },
             {
               "name": "__clause_scoring__",
+              "type": "object",
+              "value": "",
+              "description": "Envelope the score step emits: one bucket per point (present_and_current, present_but_stale, absent_with_declared_exception, absent_uncovered, or unscored when the deadline was missed), with the exceptions declared for it. __scoring_id__ is extracted from it."
+            },
+            {
+              "name": "__scoring_id__",
               "type": "string",
               "value": "",
-              "description": "Identifier of the per-clause coverage-scoring set the score step composed against the operator's documented coverage rubric (present-and-current / present-but-stale / absent-with-declared-exception / absent-uncovered). Empty when scoring could not be completed within the documented self-assessment deadline; an empty value short-circuits into an attestation-emission failure record while still recording the per-clause bucket as absent-uncovered for the whole-Article roll-up."
+              "description": "Identifier of the coverage scoring."
+            },
+            {
+              "name": "__attestation__",
+              "type": "object",
+              "value": "",
+              "description": "The dated attestation record, typed by schemas/evidence/nis2-self-assessment.schema.json and handed to the operator's attestation sink. Always emitted, with gaps and when scoring missed its deadline. __attestation_id__ is extracted from it."
             },
             {
               "name": "__attestation_id__",
               "type": "string",
               "value": "",
-              "description": "Identifier of the dated NIS2 Article 21 self-assessment attestation artifact published to the operator's evidence store. Always populated, including on the empty-evidence-set branch and on the unscored short-circuit branch, so the audit-evident chain is closed."
+              "description": "Identifier of the attestation: SHA-256 of the workflow id, execution id and capture instant, so the three targets derive the same value."
             }
           ]
         }
@@ -58,239 +166,65 @@
     {
       "id": "action--91000000-0000-4000-8000-000000000002",
       "name": "collect clause evidence",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         500,
         420
       ],
       "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "in.assessment_window",
-              "name": "in.assessment_window",
-              "value": "={{$workflow.variables.assessment_window}}",
-              "type": "string"
-            },
-            {
-              "id": "out.clause_atoms",
-              "name": "out.clause_atoms",
-              "value": "",
-              "type": "string"
-            },
-            {
-              "id": "out.evidence_set_id",
-              "name": "out.evidence_set_id",
-              "value": "",
-              "type": "string"
-            },
-            {
-              "id": "x_secops_ng.control_refs",
-              "name": "x_secops_ng.control_refs",
-              "value": "control.security_assessment@v1, control.control_effectiveness_test@v1",
-              "type": "string"
-            },
-            {
-              "id": "x_secops_ng.telemetry_refs",
-              "name": "x_secops_ng.telemetry_refs",
-              "value": "telemetry.ocsf.api_activity@v1",
-              "type": "string"
-            },
-            {
-              "id": "x_secops_ng.metric_refs",
-              "name": "x_secops_ng.metric_refs",
-              "value": "kri.control_effectiveness@v1",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
+        "language": "python",
+        "pythonCode": "from content.playbooks.nis2_self_assessment.primitives.collection import collect_clause_evidence\n__evidence_set__ = collect_clause_evidence(assessment_window=__assessment_window__, window_start=__window_start__, window_end=__window_end__, trigger=__trigger__, trigger_ref=__trigger_ref__, evidence_records=__evidence_records__, collected_at=__collected_at__)"
       },
-      "notes": "TODO (CORE): per-clause evidence-collection primitive. The action body reads the operator's evidence store for the current self-assessment window and pulls every evidence record whose producing playbook is one of the twenty-two playbooks the ten Art. 21(2)(a\u2013j) sub-clauses currently anchor against (see content/playbooks/nis2_self_assessment/mappings.yaml). Sets __clause_atoms__ to the fixed ten-atom set nis2:art-21-2-a through nis2:art-21-2-j and __evidence_set_id__ to the durable identifier of the per-clause evidence set for the window. Read-only against the evidence store: the collection step does not write back into the source records, it composes a per-window view keyed on the ten sub-clause atoms. SKELETON pins the topology + ID + regulatory anchor refs; the deterministic per-source pull, normalisation, and sub-clause-attribution carry are owned by CORE-PRIM. Detection bindings for collection-side failures (evidence-store endpoint unreachable, partial pull inside the window, missing producing-playbook attribution on a record) are owned by CORE-FANOUT cards once upstream rule ids are selected.",
+      "notes": "Compose the evidence set for the window from the operator's evidence store: the reason for the run (a scheduled review names no request; an on-demand or supervisory run names its request), the fixed ten atoms nis2:art-21-2-a to -j, and every attributed record captured inside the window. A record outside the window is excluded and listed; a record this playbook produced is excluded and listed apart, so an earlier attestation never counts as evidence; a record without attribution, or listed twice, is refused. Read-only against the store. Produces __evidence_set__, from which __evidence_set_id__ is extracted.",
       "notesInFlow": true
     },
     {
       "id": "action--91000000-0000-4000-8000-000000000003",
       "name": "map evidence to clauses",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         760,
         240
       ],
       "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "in.assessment_window",
-              "name": "in.assessment_window",
-              "value": "={{$workflow.variables.assessment_window}}",
-              "type": "string"
-            },
-            {
-              "id": "in.clause_atoms",
-              "name": "in.clause_atoms",
-              "value": "={{$workflow.variables.clause_atoms}}",
-              "type": "string"
-            },
-            {
-              "id": "in.evidence_set_id",
-              "name": "in.evidence_set_id",
-              "value": "={{$workflow.variables.evidence_set_id}}",
-              "type": "string"
-            },
-            {
-              "id": "out.clause_mapping",
-              "name": "out.clause_mapping",
-              "value": "",
-              "type": "string"
-            },
-            {
-              "id": "x_secops_ng.control_refs",
-              "name": "x_secops_ng.control_refs",
-              "value": "control.security_assessment@v1",
-              "type": "string"
-            },
-            {
-              "id": "x_secops_ng.telemetry_refs",
-              "name": "x_secops_ng.telemetry_refs",
-              "value": "telemetry.ocsf.api_activity@v1",
-              "type": "string"
-            },
-            {
-              "id": "x_secops_ng.metric_refs",
-              "name": "x_secops_ng.metric_refs",
-              "value": "kri.control_effectiveness@v1",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
+        "language": "python",
+        "pythonCode": "from content.playbooks.nis2_self_assessment.primitives.mapping import map_evidence_to_clauses\n__clause_mapping__ = map_evidence_to_clauses(evidence_set=__evidence_set__, atom_index=__atom_index__, playbook_overlays=__playbook_overlays__)"
       },
-      "notes": "TODO (CORE): per-record evidence-to-clause mapping primitive. The action body binds each evidence record in __evidence_set_id__ to (i) the Art. 21(2) sub-clause atom it discharges (one of nis2:art-21-2-a through nis2:art-21-2-j), (ii) the playbook slug that produced it, and (iii) the SecOps-NG content-model overlay refs (control_refs, telemetry_refs, metric_refs) that carry across from the producing playbook, using the outbound overlay declared at content/playbooks/<slug>/mappings.yaml as the join key. Sets __clause_mapping__. The mapping is best-effort; evidence records that do not bind to a documented sub-clause atom are recorded as unbound and flagged on the report rather than dropped so the audit trail carries the gap explicitly. Empty per-clause sub-sets are emitted explicitly (a clause with no evidence in the window is still enumerated) so the downstream scoring records absent-uncovered rather than silently dropping the clause. SKELETON pins the topology + ID + control / telemetry refs; the deterministic mapping-and-normalisation is owned by CORE-PRIM.",
+      "notes": "Bind each collected record to every Art. 21(2) point whose atoms in the NIS2 mapping index name its producing playbook, keeping the atoms that bound it; a point can have more than one atom. Atoms outside Art. 21(2) are ignored. Every point is enumerated, with or without evidence, and a record no point binds is kept as unbound rather than dropped. Where the operator supplies a producing playbook's control, telemetry and metric refs, its records carry them. The index is refused unless it carries the playbook's own ten atoms, each citing its own point. Produces __clause_mapping__, from which __mapping_id__ is extracted.",
       "notesInFlow": true
     },
     {
       "id": "action--91000000-0000-4000-8000-000000000004",
       "name": "score per-clause coverage",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         1020,
         420
       ],
       "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "in.clause_atoms",
-              "name": "in.clause_atoms",
-              "value": "={{$workflow.variables.clause_atoms}}",
-              "type": "string"
-            },
-            {
-              "id": "in.clause_mapping",
-              "name": "in.clause_mapping",
-              "value": "={{$workflow.variables.clause_mapping}}",
-              "type": "string"
-            },
-            {
-              "id": "out.clause_scoring",
-              "name": "out.clause_scoring",
-              "value": "",
-              "type": "string"
-            },
-            {
-              "id": "x_secops_ng.control_refs",
-              "name": "x_secops_ng.control_refs",
-              "value": "control.security_assessment@v1, control.control_effectiveness_test@v1",
-              "type": "string"
-            },
-            {
-              "id": "x_secops_ng.telemetry_refs",
-              "name": "x_secops_ng.telemetry_refs",
-              "value": "telemetry.ocsf.api_activity@v1",
-              "type": "string"
-            },
-            {
-              "id": "x_secops_ng.metric_refs",
-              "name": "x_secops_ng.metric_refs",
-              "value": "kri.control_effectiveness@v1",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
+        "language": "python",
+        "pythonCode": "from content.playbooks.nis2_self_assessment.primitives.scoring import score_clause_coverage\n__clause_scoring__ = score_clause_coverage(mapping=__clause_mapping__, freshness_days=__freshness_days__, exceptions=__exceptions__, deadline_missed=__deadline_missed__, scored_at=__scored_at__)"
       },
-      "notes": "TODO (CORE): per-clause coverage-scoring primitive. The action body scores each of the ten Art. 21(2)(a\u2013j) sub-clauses in __clause_mapping__ against the operator's documented coverage rubric: present-and-current (at least one evidence record in the window whose captured_at is inside the operator's declared freshness threshold for the clause), present-but-stale (evidence records exist but the freshest is past the declared freshness threshold), absent-with-declared-exception (no evidence records in the window but the operator maintains a documented, dated exception under their Art. 21(2)(a) risk-analysis policy naming the compensating measure), or absent-uncovered (no evidence records in the window and no declared exception \u2014 the gap the self-assessment surfaces). Per-clause internal consistency is enforced at the primitive boundary so an inconsistent scoring (e.g. present-and-current with an empty evidence sub-set) fails loud here rather than at the report boundary downstream. The scoring is best-effort and time-boxed; if scoring cannot be completed within the documented self-assessment deadline (so the operator is not held by a perfect-scoring stall while the attestation window slips), the primitive is invoked with deadline_missed=true and emits the sentinel per-clause bucket ['unscored']; the downstream report step records that marker while still treating the per-clause bucket as absent-uncovered for the whole-Article roll-up. Sets __clause_scoring__. SKELETON pins the topology + ID + control / telemetry / metric refs; the deterministic scoring-rubric binding is owned by CORE-PRIM.",
+      "notes": "Place each of the ten points in one bucket of the operator's rubric: present_and_current when a bound record is within the point's freshness threshold of the scoring instant, present_but_stale when the freshest is older, absent_with_declared_exception when there is no record and a declared exception naming its compensating measure is in force (approved and not expired), absent_uncovered otherwise. An exception does not waive a point; an expired one is recorded and does not cover. The rubric is refused unless every point has a threshold. When scoring missed the operator's deadline every point is unscored. Produces __clause_scoring__, from which __scoring_id__ is extracted.",
       "notesInFlow": true
     },
     {
       "id": "action--91000000-0000-4000-8000-000000000005",
       "name": "report attestation",
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.4,
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "position": [
         1280,
         240
       ],
       "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "in.assessment_window",
-              "name": "in.assessment_window",
-              "value": "={{$workflow.variables.assessment_window}}",
-              "type": "string"
-            },
-            {
-              "id": "in.clause_atoms",
-              "name": "in.clause_atoms",
-              "value": "={{$workflow.variables.clause_atoms}}",
-              "type": "string"
-            },
-            {
-              "id": "in.clause_mapping",
-              "name": "in.clause_mapping",
-              "value": "={{$workflow.variables.clause_mapping}}",
-              "type": "string"
-            },
-            {
-              "id": "in.clause_scoring",
-              "name": "in.clause_scoring",
-              "value": "={{$workflow.variables.clause_scoring}}",
-              "type": "string"
-            },
-            {
-              "id": "out.attestation_id",
-              "name": "out.attestation_id",
-              "value": "",
-              "type": "string"
-            },
-            {
-              "id": "x_secops_ng.control_refs",
-              "name": "x_secops_ng.control_refs",
-              "value": "control.security_assessment@v1, control.control_effectiveness_test@v1",
-              "type": "string"
-            },
-            {
-              "id": "x_secops_ng.telemetry_refs",
-              "name": "x_secops_ng.telemetry_refs",
-              "value": "telemetry.ocsf.api_activity@v1",
-              "type": "string"
-            },
-            {
-              "id": "x_secops_ng.metric_refs",
-              "name": "x_secops_ng.metric_refs",
-              "value": "kri.control_effectiveness@v1",
-              "type": "string"
-            }
-          ]
-        },
-        "options": {}
+        "language": "python",
+        "pythonCode": "from content.playbooks.nis2_self_assessment.primitives.attestation import compose_attestation\n__attestation__ = compose_attestation(evidence_set=__evidence_set__, mapping=__clause_mapping__, scoring=__clause_scoring__, workflow_id=__workflow_id__, execution_id=__execution_id__, captured_at=__attestation_captured_at__)"
       },
-      "notes": "TODO (CORE): dated attestation-emission primitive. The action body composes the JSON-native NIS2 Art. 21 self-assessment attestation record shaped against a schemas/evidence/nis2-self-assessment.schema.json (stream: attestation) landing in the sibling CORE card, and pins the artifact_id as SHA-256(workflow_id|execution_id|captured_at). compile_target is intentionally NOT part of the id so the three reference compilers re-derive byte-identical bytes from the same primitive output (the byte-parity contract the F-WF-NIS2-SELF-ASSESS CORE-FANOUT siblings assert against). The record carries the assessment window, the ten sub-clause atoms with their per-clause scoring buckets, the unbound-evidence flag (if any), the whole-Article roll-up verdict (all-present-and-current / mixed-with-declared-exceptions / partial-coverage-with-gaps / uncovered), and the dated attestation timestamp. This is the audit-evident artifact NIS2 supervisory-authority reviewers read against the whole Article 21 control surface; missing or stale attestation is the failure mode the operator-side self-assessment cadence surfaces. The primitive only produces the JSON-native record; the durable emitter wiring (artifact-path, content-addressed filename, atomic write, notification of the operator's accountability owner) is owned by the per-target compilers and lands with the CORE-FANOUT sibling cards. Sets __attestation_id__.",
+      "notes": "Compose the dated attestation, typed by schemas/evidence/nis2-self-assessment.schema.json: the window and trigger, each point's bucket, evidence count and freshest capture, and the whole-Article verdict (all_present_and_current, mixed_with_declared_exceptions, partial_coverage_with_gaps, or uncovered; an unscored point counts as uncovered). The unbound evidence and both exclusion lists ride beside the verdict. The mapping must be of this evidence set and the scoring of this mapping. Always emitted. Handing the record to the operator's attestation sink is the adapter's work. Produces __attestation__, from which __attestation_id__ is extracted.",
       "notesInFlow": true
     },
     {
@@ -313,11 +247,11 @@
       "typeVersion": 1,
       "position": [
         200,
-        -318
+        -406
       ],
       "parameters": {
-        "content": "## NIS2 Article 21 operator self-assessment report\n`playbook.nis2_self_assessment@v1` \u00b7 content v0.1.0 \u00b7 maturity: experimental \u00b7 compiled from a CACAO 2.0 playbook by SecOps-NG\n\nSKELETON \u2014 CACAO v2 scaffold for the NIS2 Article 21(2) operator-side self-assessment report. Aggregates the per-clause evidence the ten Art. 21(2)(a\u2013j) obligations produce across the operator's shipped playbook set into a single dated attestation artifact so an operator can demonstrate coverage of the whole Article 21 control surface in one coherent output rather than as ten disjoint per-clause reads. Distinct from the per-clause playbooks that discharge each obligation on\u2026\n\n**Regulatory anchors**\n- NIS2 Directive (EU) 2022/2555, Article 21(2) \u2014 cybersecurity risk-management measures (a\u2013j)\n- NIS2 Directive (EU) 2022/2555, Article 21(2)(f) \u2014 effectiveness assessment\n- ENISA \u2014 technical implementation guidance for NIS2 Art. 21\n\n**Controls:** 2 control reference(s) in the canonical source, mapped under `content/mappings/`.\n\n**Before you run it**\n- Inputs the trigger expects from you: `__assessment_window__`\n- Operator steps, emitted as Set nodes carrying the step's I/O contract; fill the values in n8n: collect clause evidence, map evidence to clauses, score per-clause coverage, report attestation\n- This file carries no credentials; connectors and secrets are yours to attach.\n\n**Source** https://github.com/secops-ng/secops-ng-framework/tree/main/content/playbooks/nis2_self_assessment\nRegenerate with `python -m tools.compile content/playbooks/nis2_self_assessment/playbook.cacao.json --target n8n`; do not hand-edit the compiled file. Apache-2.0.",
-        "height": 498,
+        "content": "## NIS2 Article 21 operator self-assessment report\n`playbook.nis2_self_assessment@v1` \u00b7 content v1.0.0 \u00b7 maturity: stable \u00b7 compiled from a CACAO 2.0 playbook by SecOps-NG\n\nThe operator's self-assessment against the ten cybersecurity risk-management measures of NIS2 (Directive (EU) 2022/2555), Art. 21(2)(a) to (j), as one dated attestation per assessment window. Art. 21(2) says the measures shall include at least all ten points, so every run assesses the whole Article: the evidence the operator's other playbooks produced in the window is collected, bound to the points it discharges through the corpus's NIS2 mapping atoms (content/mappings/nis2/\u2026\n\n**Regulatory anchors**\n- NIS2 Directive (EU) 2022/2555, Article 21(2) \u2014 cybersecurity risk-management measures (a\u2013j)\n- NIS2 Directive (EU) 2022/2555, Article 21(2)(f) \u2014 effectiveness assessment\n- ENISA \u2014 technical implementation guidance for NIS2 Art. 21\n\n**Controls:** 2 control reference(s) in the canonical source, mapped under `content/mappings/`.\n\n**Before you run it**\n- Inputs the trigger expects from you: `__assessment_window__`, `__window_start__`, `__window_end__`, `__trigger__`, `__trigger_ref__`, `__evidence_records__`, `__collected_at__`, `__atom_index__`, `__playbook_overlays__`, `__freshness_days__`, `__exceptions__`, `__deadline_missed__`, `__scored_at__`, `__workflow_id__`, `__execution_id__`, `__attestation_captured_at__`\n- Code nodes name the deterministic primitive each step runs; bind them to where your primitives execute, or replace the body:\n  - collect clause evidence \u2192 `content.playbooks.nis2_self_assessment.primitives.collection.collect_clause_evidence`\n  - map evidence to clauses \u2192 `content.playbooks.nis2_self_assessment.primitives.mapping.map_evidence_to_clauses`\n  - score per-clause coverage \u2192 `content.playbooks.nis2_self_assessment.primitives.scoring.score_clause_coverage`\n  - report attestation \u2192 `content.playbooks.nis2_self_assessment.primitives.attestation.compose_attestation`\n- This file carries no credentials; connectors and secrets are yours to attach.\n\n**Source** https://github.com/secops-ng/secops-ng-framework/tree/main/content/playbooks/nis2_self_assessment\nRegenerate with `python -m tools.compile content/playbooks/nis2_self_assessment/playbook.cacao.json --target n8n`; do not hand-edit the compiled file. Apache-2.0.",
+        "height": 586,
         "width": 620,
         "color": 4
       }
@@ -390,7 +324,7 @@
       "name": "secops-ng"
     },
     {
-      "name": "maturity:experimental"
+      "name": "maturity:stable"
     },
     {
       "name": "regime:nis2"
@@ -418,15 +352,10 @@
   "meta": {
     "secops_ng": {
       "stable_id": "playbook.nis2_self_assessment@v1",
-      "content_version": "0.1.0",
-      "maturity": "experimental",
+      "content_version": "1.0.0",
+      "maturity": "stable",
       "source_playbook_id": "playbook--91a2b3c4-0000-4000-8000-000000000001"
     },
-    "secops_ng_notes": [
-      "step 'action--91000000-0000-4000-8000-000000000002': manual action \u2014 emitted Set node carrying the CACAO I/O contract (in_args / out_args / x_secops_ng refs). Operator performs the step and fills the values in n8n.",
-      "step 'action--91000000-0000-4000-8000-000000000003': manual action \u2014 emitted Set node carrying the CACAO I/O contract (in_args / out_args / x_secops_ng refs). Operator performs the step and fills the values in n8n.",
-      "step 'action--91000000-0000-4000-8000-000000000004': manual action \u2014 emitted Set node carrying the CACAO I/O contract (in_args / out_args / x_secops_ng refs). Operator performs the step and fills the values in n8n.",
-      "step 'action--91000000-0000-4000-8000-000000000005': manual action \u2014 emitted Set node carrying the CACAO I/O contract (in_args / out_args / x_secops_ng refs). Operator performs the step and fills the values in n8n."
-    ]
+    "secops_ng_notes": []
   }
 }

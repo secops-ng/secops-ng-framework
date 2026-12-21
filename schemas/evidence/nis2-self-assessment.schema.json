@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://secops-ng.org/schemas/evidence/nis2-self-assessment.schema.json",
+  "title": "SecOps-NG NIS2 Article 21 Self-Assessment Attestation",
+  "description": "Typed shape for the dated attestation the nis2_self_assessment playbook emits once per self-assessment window: the operator's own assessment of the ten cybersecurity risk-management measures of Directive (EU) 2022/2555, Art. 21(2)(a) to (j), with one coverage bucket per point and a whole-Article verdict. It is the record compose_attestation in content/playbooks/nis2_self_assessment/primitives/attestation.py returns, unchanged; the attestation sink stores it as emitted. The schema describes the record, it does not certify compliance: the buckets follow from the evidence the operator's playbooks produced, the operator's freshness thresholds and the operator's declared exceptions. Public-bar artifact: every reference is an operator-side pointer, never a personal name or a credential.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "attestation_id",
+    "assessment_window",
+    "window_start",
+    "window_end",
+    "trigger",
+    "trigger_ref",
+    "verdict",
+    "scored",
+    "clauses",
+    "unbound_evidence",
+    "excluded_outside_window",
+    "excluded_own_attestations",
+    "evidence_set_id",
+    "mapping_id",
+    "scoring_id",
+    "workflow_id",
+    "execution_id",
+    "captured_at"
+  ],
+  "properties": {
+    "attestation_id": {
+      "description": "SHA-256 hex digest of workflow_id, execution_id and captured_at, joined by U+001F (UNIT SEPARATOR) and UTF-8 encoded. The compile target is not an input, so the three reference targets derive the same identifier for the same run.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "assessment_window": {
+      "description": "Reference naming the self-assessment cohort the run reports against.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+    },
+    "window_start": {
+      "description": "Inclusive start of the window, in UTC.",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "window_end": {
+      "description": "Inclusive end of the window, in UTC.",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "trigger": {
+      "description": "Why the run happened. NIS2 sets no self-assessment cadence, so a scheduled_review follows the cadence the operator documents; on_demand is an attestation the operator asked for; supervisory_request answers a competent authority (Art. 32(2)(e) or (g) for an essential entity, Art. 33(2)(d) or (f) for an important entity).",
+      "type": "string",
+      "enum": [
+        "scheduled_review",
+        "on_demand",
+        "supervisory_request"
+      ]
+    },
+    "trigger_ref": {
+      "description": "The request behind an on_demand or supervisory_request run; null exactly for a scheduled_review.",
+      "oneOf": [
+        {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "verdict": {
+      "description": "Whole-Article verdict over all ten points, an unscored point counted as uncovered: all_present_and_current when every point is; mixed_with_declared_exceptions when the rest are covered by exceptions in force; partial_coverage_with_gaps when at least one point has evidence and another is stale or uncovered; uncovered when no point has evidence.",
+      "type": "string",
+      "enum": [
+        "all_present_and_current",
+        "mixed_with_declared_exceptions",
+        "partial_coverage_with_gaps",
+        "uncovered"
+      ]
+    },
+    "scored": {
+      "description": "False when scoring missed the operator's self-assessment deadline, in which case every point is unscored.",
+      "type": "boolean"
+    },
+    "clauses": {
+      "description": "The ten Art. 21(2) points, a to j, in order.",
+      "type": "array",
+      "minItems": 10,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "clause",
+          "atom_id",
+          "bucket",
+          "evidence_count",
+          "freshest_at"
+        ],
+        "properties": {
+          "clause": {
+            "description": "The point of Art. 21(2).",
+            "type": "string",
+            "enum": [
+              "a",
+              "b",
+              "c",
+              "d",
+              "e",
+              "f",
+              "g",
+              "h",
+              "i",
+              "j"
+            ]
+          },
+          "atom_id": {
+            "description": "The playbook's own mapping atom for the point.",
+            "type": "string",
+            "pattern": "^nis2:art-21-2-[a-j]$"
+          },
+          "bucket": {
+            "description": "Coverage bucket. An exception covers a point only while it is in force, and records how the operator meets the point by other means; it does not waive it.",
+            "type": "string",
+            "enum": [
+              "present_and_current",
+              "present_but_stale",
+              "absent_with_declared_exception",
+              "absent_uncovered",
+              "unscored"
+            ]
+          },
+          "evidence_count": {
+            "description": "Records in the window bound to the point.",
+            "type": "integer",
+            "minimum": 0
+          },
+          "freshest_at": {
+            "description": "Capture instant of the freshest bound record; null when none.",
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "unbound_evidence": {
+      "description": "Records in the window whose producing playbook no Art. 21(2) atom names. Kept, not dropped.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+      }
+    },
+    "excluded_outside_window": {
+      "description": "Records captured outside the window, listed rather than silently dropped.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+      }
+    },
+    "excluded_own_attestations": {
+      "description": "Earlier attestations of this playbook, excluded so an attestation never counts as its own evidence.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+      }
+    },
+    "evidence_set_id": {
+      "description": "Identifier of the evidence set the run collected.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "mapping_id": {
+      "description": "Identifier of the evidence-to-clause mapping, which must be of this evidence set.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "scoring_id": {
+      "description": "Identifier of the coverage scoring, which must be of this mapping.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "workflow_id": {
+      "description": "Identifier of the workflow.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+    },
+    "execution_id": {
+      "description": "Identifier of this execution.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,255}$"
+    },
+    "captured_at": {
+      "description": "When the attestation was composed, in UTC.",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    }
+  }
+}

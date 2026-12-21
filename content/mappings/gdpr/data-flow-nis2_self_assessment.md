@@ -182,7 +182,7 @@ data-flow record rather than re-asserted here.
 The workflow's durable artefacts are the **per-clause coverage
 scoring set** (`__clause_scoring__`), the **evidence-to-clause
 mapping** (`__clause_mapping__`), and the **dated attestation
-record** (`__attestation_id__`). Retention is the operator's
+record** (`__attestation__`). Retention is the operator's
 governance-record window:
 
 - **Dated attestation records** are retained for the operator's

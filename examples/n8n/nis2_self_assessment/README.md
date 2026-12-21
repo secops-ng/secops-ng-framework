@@ -41,11 +41,13 @@ the regeneration script.
    workflow is **inactive** by default — review and bind it to your
    own connectors before activating.
 
-The emitted workflow is a *snapshot of intent*, not a runnable
-playbook. The Set nodes carry the CACAO I/O contract as editable
-assignments; binding those rows to real connectors (the operator's
-evidence store adapter, coverage rubric, and attestation artifact
-template) is the operator's job.
+The emitted workflow is a *snapshot of intent*, not a deployable
+playbook. Each Code node imports its primitive from
+`content.playbooks.nis2_self_assessment.primitives` and binds the
+step's envelope to the call; the inputs it reads are the CACAO I/O
+contract (`in_args`), which the operator's connectors supply (evidence
+store, atom index, freshness thresholds, exception register), and the
+attestation sink is connected after the last node.
 
 ## How to regenerate
 
@@ -78,47 +80,21 @@ chain with no conditional branching at the workflow layer. Six n8n
 nodes, one per CACAO step:
 
 1. `nis2_self_assessment_start` (`manualTrigger`) — entry point;
-   matches the CACAO `start` step. Carries the workflow-scope variable
-   (`__assessment_window__`) the operator's scheduler, on-demand
-   attestation trigger, or supervisory-authority request supplies.
-2. `collect clause evidence` (`set`) — collect evidence from the
-   operator's evidence store keyed on the ten Article 21(2)(a–j)
-   sub-clause atoms; emits `__clause_atoms__` and
-   `__evidence_set_id__`.
-3. `map evidence to clauses` (`set`) — bind each collected evidence
-   record to the sub-clause it discharges plus the originating
-   playbook slug under the SecOps-NG content-model overlay; emits
-   `__clause_mapping__`.
-4. `score per-clause coverage` (`set`) — score each of the ten
-   sub-clauses against the operator's documented coverage rubric
-   (present-and-current / present-but-stale / absent-with-declared-
-   exception / absent-uncovered); emits `__clause_scoring__`.
-5. `report attestation` (`set`) — assemble the durable per-clause
-   attestation artifact plus the whole-Article roll-up verdict; emits
-   `__attestation_id__`.
+   matches the CACAO `start` step. The workflow-scope variables (the
+   window, the trigger, the adapter inputs) are flattened onto it.
+2. `collect clause evidence` (`code`) — calls
+   `collection.collect_clause_evidence`; emits `__evidence_set__`.
+3. `map evidence to clauses` (`code`) — calls
+   `mapping.map_evidence_to_clauses`; emits `__clause_mapping__`.
+4. `score per-clause coverage` (`code`) — calls
+   `scoring.score_clause_coverage`; emits `__clause_scoring__`.
+5. `report attestation` (`code`) — calls
+   `attestation.compose_attestation`; emits `__attestation__`.
 6. `nis2_self_assessment_end` (`noOp`) — end sentinel.
 
-## CACAO contract surfaces on Set nodes
-
-Every `action`-without-commands step in the CACAO source emits an n8n
-`set` node whose **assignments** carry the CACAO contract one row per
-field:
-
-- `in.<name>` rows for each entry in the step's `in_args`.
-- `out.<name>` rows for each entry in the step's `out_args`.
-- `x_secops_ng.<key>` rows for each key under the step's
-  `x_secops_ng` block (`control_refs`, `telemetry_refs`,
-  `metric_refs`).
-
-The values are left blank (or pre-seeded with the reference-id list,
-for `x_secops_ng` rows) so the integrator can wire them to expressions
-that pull from upstream nodes, n8n variables, or operator-bound
-connectors.
-
 The lossy translations the emitter notes (workflow-scope variables
-flattened onto the trigger, CACAO contract rows surfaced as blank
-Set assignments) are recorded in `meta.secops_ng_notes` so the
-integrator sees exactly which seams need attention.
+flattened onto the trigger) are recorded in `meta.secops_ng_notes` so
+the integrator sees exactly which seams need attention.
 
 ## Mirroring policy
 
@@ -128,6 +104,7 @@ for every worked example in this directory:
 | CACAO step type    | n8n node type                        |
 |--------------------|--------------------------------------|
 | `start`            | `n8n-nodes-base.manualTrigger`       |
+| `action` bound through `core_body` | `n8n-nodes-base.code` (calls the primitive) |
 | `action` (no commands) | `n8n-nodes-base.set` (CACAO I/O contract as assignments) |
 | `if-condition`     | `n8n-nodes-base.if`                  |
 | `switch-condition` | `n8n-nodes-base.switch`              |
@@ -142,22 +119,21 @@ default n8n `main` output.
 
 ## What this example deliberately doesn't do
 
-- It does not execute the workflow. The Set nodes carry the CACAO I/O
-  contract but the right-hand values are blank — the integrator wires
-  them to their own evidence-store adapter, coverage rubric, and
-  attestation artifact template.
+- It does not fetch its inputs or store its output. The Code nodes
+  call the primitives, but the evidence records, atom index,
+  thresholds and exceptions come from the integrator's connectors, and
+  the attestation goes to the integrator's sink.
 - It does not ship operator credentials, secrets, or environment-
   specific endpoints. Secrets stay with the operator.
-- It does not encode the operator's authoritative Article-21(2)
-  sub-clause mapping, coverage-verdict thresholds, or the wording of
-  the attestation report — these are intent-bearing values the
-  operator sets when binding the workflow to their environment.
+- It does not encode the operator's freshness thresholds, exceptions
+  or the rendering of the attestation for a reader — these are values
+  the operator sets when binding the workflow to their environment.
 
 ## Status
 
-CORE — the n8n artifact ships byte-deterministic from the canonical
-CACAO source. The operator-facing attestation-report renderer and the
-community cookbook CORE entry land in the EXTEND tier.
+`stable`. All four action steps compile to Code nodes calling their
+primitives, byte-deterministic from the canonical CACAO source; the
+golden test also checks each bound step's node calls its primitive.
 
 ## Sovereignty note
 
