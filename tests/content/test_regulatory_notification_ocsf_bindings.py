@@ -7,8 +7,10 @@ regulatory-notification cluster must declare at least one
 
 Coverage:
 
-* the shipped tree passes (post-F-MET-OCSF-REGNOTIFY-SKELETON main has
-  every CRA on-time metric bound to ``telemetry.ocsf.incident_finding@v1``);
+* the shipped tree passes (every CRA on-time metric carries a
+  ``telemetry.ocsf.*`` ref: ``incident_finding`` for the three anchored
+  on ``vuln_intake``, ``compliance_finding`` for the severe-incident one
+  anchored on ``cra_srp_notify``);
 * a synthetic regulatory-notification-class metric missing its OCSF
   ref is caught;
 * fan-out metrics (regulator-notification step + non-cluster steps)
@@ -36,7 +38,8 @@ from tools.lint_regulatory_notification_ocsf_bindings import (
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
-# The single anchor step wired by this SKELETON.
+# The vuln_intake anchor step. The cluster also holds the cra_srp_notify
+# final-report step, where the severe-incident on-time metric is anchored.
 _REGNOTIFY_STEP = (
     "playbook.vuln_intake@v1",
     "action--01a17a01-0000-4000-8000-000000000006",

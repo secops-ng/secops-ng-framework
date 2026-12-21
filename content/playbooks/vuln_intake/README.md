@@ -6,8 +6,8 @@ report, vendor advisory, CVE feed hit, or internal scan finding),
 acknowledges the reporter against the CRA single-point-of-contact
 obligation, correlates the affected component against the operator's
 SBOM and asset inventory, scores the case with CVSS and EPSS, assesses
-whether the disclosure trips the CRA Article 14 actively-exploited or
-severe-incident reporting clock, fires the CRA regulator-notification
+whether the disclosure trips the CRA Article 14(1) actively-exploited
+reporting clock, fires the CRA regulator-notification
 chain when it does, and routes the case to a per-severity response
 branch (patch + advisory dissemination, scheduled remediation, or
 accept-risk).
@@ -40,7 +40,7 @@ SecOps-NG content model.
 | `intake disclosure` | `control.vuln_disclosure_intake@v1` (CRA Annex I §2(5)) | `telemetry.ocsf.vulnerability_finding@v1` (class_uid 2002) | `kpi.vuln_disclosure_sla@v1`, `kri.cvd_intake_aging@v1` |
 | `triage and asset correlation` | `control.sbom_capture@v1` (CRA Annex I §2(1)) | `telemetry.ocsf.vulnerability_finding@v1` | `kri.releases_without_sbom@v1` |
 | `assess CRA reporting trigger` | `control.incident_timeline_signals@v1` | `telemetry.ocsf.vulnerability_finding@v1` | — |
-| `regulator-notification chain (CRA Art. 14)` | `control.cra_submission_templates@v1`, `control.incident_timeline_signals@v1` | `telemetry.ocsf.vulnerability_finding@v1` | `kpi.cra_early_warning_on_time@v1`, `kpi.cra_notification_72h_on_time@v1`, `kpi.cra_final_report_on_time@v1`, `kpi.cra_severe_incident_on_time@v1` |
+| `regulator-notification chain (CRA Art. 14)` | `control.cra_submission_templates@v1`, `control.incident_timeline_signals@v1` | `telemetry.ocsf.vulnerability_finding@v1` | `kpi.cra_early_warning_on_time@v1`, `kpi.cra_notification_72h_on_time@v1`, `kpi.cra_final_report_on_time@v1` |
 | `response: critical — patch and advisory` | `control.patch_evidence@v1`, `control.vuln_disclosure_intake@v1` | `telemetry.ocsf.vulnerability_finding@v1` | `kpi.patch_disseminated_on_time@v1`, `kpi.mttr_critical@v1` |
 | `response: high — patch and advisory` | `control.patch_evidence@v1`, `control.vuln_disclosure_intake@v1` | `telemetry.ocsf.vulnerability_finding@v1` | `kpi.patch_disseminated_on_time@v1` |
 | `response: scheduled remediation` | `control.patch_evidence@v1` | `telemetry.ocsf.vulnerability_finding@v1` | `kpi.patch_disseminated_on_time@v1` |
@@ -63,8 +63,10 @@ SecOps-NG content model.
 - **CRA (EU) 2024/2847, Article 14(2)** — 72h notification and 14-day
   final report. Tracked by `kpi.cra_notification_72h_on_time@v1` and
   `kpi.cra_final_report_on_time@v1`.
-- **CRA (EU) 2024/2847, Article 14(3)** — severe-incident notification
-  chain. Tracked by `kpi.cra_severe_incident_on_time@v1`.
+- **Not covered: CRA (EU) 2024/2847, Article 14(3)** — severe-incident
+  notification. This playbook decides on exploitation evidence only and
+  carries no incident facts; a severe incident is reported through
+  `cra_srp_notify`.
 - **NIS2 (EU) 2022/2555, Article 21(2)(e)** — vulnerability handling
   and disclosure. Cross-referenced from
   `content/mappings/nis2/article-21-2-e.yaml`.

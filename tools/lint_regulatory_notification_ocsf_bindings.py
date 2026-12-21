@@ -19,9 +19,11 @@ clock margin) out of the cluster — their source-data shape is
 correctly captured by other cluster-lints and playbook-scoped gating
 here would sweep them in for the wrong reason.
 
-All four currently shipping CRA on-time metrics carry the
-``telemetry.ocsf.incident_finding@v1`` source-data shape, which is
-what arms this SKELETON.
+The three CRA on-time metrics anchored on ``vuln_intake`` carry the
+``telemetry.ocsf.incident_finding@v1`` source-data shape. The
+severe-incident on-time metric and the final-report latency metric
+are anchored on the ``cra_srp_notify`` final-report step and carry
+``telemetry.ocsf.compliance_finding@v1``, the class that step declares.
 
 Fires when any regulatory-notification-cluster metric has no
 ``telemetry.ocsf.*`` entry in its ``telemetry_refs`` list. Output
@@ -68,10 +70,19 @@ REGULATORY_NOTIFICATION_STEPS: frozenset[tuple[str, str]] = frozenset(
     {
         # CRA Article 14 regulator-notification step on the vuln_intake
         # playbook — dispatches the early-warning / 72h notification /
-        # severe-incident / final report envelopes.
+        # final report envelopes for an actively exploited vulnerability
+        # (Art. 14(1)-(2)). vuln_intake does not assess severe incidents.
         (
             "playbook.vuln_intake@v1",
             "action--01a17a01-0000-4000-8000-000000000006",
+        ),
+        # CRA Article 14 final-report step on the cra_srp_notify playbook,
+        # which models both case kinds. The severe-incident on-time metric
+        # is anchored here. The step declares
+        # telemetry.ocsf.compliance_finding@v1.
+        (
+            "playbook.cra_srp_notify@v1",
+            "action--5a509a09-0000-4000-8000-000000000007",
         ),
     }
 )
