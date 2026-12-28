@@ -180,6 +180,10 @@ provider neutrality).
 
 ## See also
 
+- [How a CORE binding executes](../../docs/compilers/core-binding-execution.md) —
+  what a generated tool body's `__variable__` reads and its `out` write
+  mean at run time. The generated bodies do not implement these rules;
+  the reference interpreter in `compilers/_shared/reference_run.py` does.
 - [`examples/langgraph/vuln_intake/`](../../examples/langgraph/vuln_intake/) —
   end-to-end worked example: playbook, regenerated artifacts, and a
   reference `StateGraph` assembly.
