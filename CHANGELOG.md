@@ -80,6 +80,19 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **A reference interpreter for CORE bindings.**
+  `compilers/_shared/reference_run.py` defines, as code, what a step's
+  `core_body` binding does when a playbook runs: how a `__variable__` is
+  read and written, dotted reads, seam extraction, absent values, and
+  how condition, switch and parallel steps route.
+  `docs/compilers/core-binding-execution.md` states the rules. `run()`
+  executes a playbook with real inputs and primitives; `alert_triage`
+  now runs from its start step to its end on all five paths in the test
+  suite. `analyse()` walks every path of every playbook without values
+  and reports reads the playbook does not account for; the 25 it finds
+  on the current catalogue are pinned in
+  `tests/content/test_reference_runs.py`. No compile target's output
+  changes (#1095).
 - **n8n playbook card, name and tags.** Every compiled n8n workflow ends with
   a sticky-note *playbook card* (identity, maturity, description, regulatory
   sources, expected inputs, Code-node bindings, operator steps, source URL,

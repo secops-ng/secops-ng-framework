@@ -37,6 +37,11 @@ no I/O beyond reading the input file, and emits no business logic. An
 integrator fills the activity bodies and the `run()` orchestration against
 their own runtime.
 
+An activity that carries a `core_body` binding shows the primitive call as
+text. What its `__variable__` reads and its `out` write mean at run time
+is defined in
+[How a CORE binding executes](../../docs/compilers/core-binding-execution.md).
+
 ## Observability
 
 The compiler emits OpenTelemetry instrumentation by default: every

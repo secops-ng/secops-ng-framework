@@ -46,6 +46,11 @@ values and references inside command bodies (`__finding_id__`) are
 rewritten to n8n expressions (`{{$workflow.variables.finding_id}}`) so the
 operator can edit them from the n8n UI without re-importing.
 
+A Code node that carries a `core_body` binding shows the primitive call
+with its `__variable__` names as written. What those reads and the `out`
+write mean at run time is defined in
+[How a CORE binding executes](../../docs/compilers/core-binding-execution.md).
+
 ## Playbook card, name and tags
 
 Every compiled workflow ends with one sticky note (`n8n-nodes-base.stickyNote`),
