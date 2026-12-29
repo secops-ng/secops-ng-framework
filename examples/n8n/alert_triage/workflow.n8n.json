@@ -210,13 +210,13 @@
               "name": "__asset_context__",
               "type": "object",
               "value": "",
-              "description": "Business context for the affected asset as read from the operator's inventory at enrichment: asset_criticality, regulated_data, internet_exposed (the AssetContext model in primitives/prioritisation.py). The response-step bindings read its fields dotted (__asset_context__.asset_criticality)."
+              "description": "Business context for the affected asset as read from the operator's inventory at enrichment: asset_criticality, regulated_data, internet_exposed. Supplied by the operator's enrichment as the AssetContext model in primitives/prioritisation.py; the prioritisation policy refuses a plain mapping. The response-step bindings read its fields dotted (__asset_context__.asset_criticality)."
             },
             {
               "name": "__asset_ref__",
               "type": "string",
               "value": "",
-              "description": "Reference into the operator's asset inventory for the affected asset. Fingerprint component."
+              "description": "Reference into the operator's asset inventory for the affected asset. Fingerprint component. Both source shapes carry it. Extracted at the compile target's adapter seam from __alert_payload__.asset_ref."
             },
             {
               "name": "__benign_or_seen__",
@@ -228,7 +228,7 @@
               "name": "__classification__",
               "type": "string",
               "value": "",
-              "description": "Detection classification carried on the validated payload (rule taxonomy label, e.g. credential_access). Fingerprint component; suppression must not collapse different classifications that share a rule id."
+              "description": "Detection classification (rule taxonomy label, e.g. credential_access). Fingerprint component; suppression must not collapse different classifications that share a rule id. Supplied by the operator's adapter. The pull shape carries it on the payload as classification and the adapter passes that value; the push shape does not carry it, so the adapter maps the detection rule to its taxonomy label."
             },
             {
               "name": "__close_record_key__",
@@ -246,25 +246,25 @@
               "name": "__correlates_open_case__",
               "type": "boolean",
               "value": "",
-              "description": "True when enrichment found an open case sharing the suppression fingerprint, which lifts the prioritisation floor. Defaults to false in the policy when unset."
+              "description": "True when the operator's enrichment found an open case sharing the suppression fingerprint, which lifts the prioritisation floor; false when it found none. Supplied on every run: the prioritisation binding always passes it."
             },
             {
               "name": "__detection_class__",
               "type": "string",
               "value": "",
-              "description": "Detection class consumed by the prioritisation policy. Values are the DetectionClass policy enum in primitives/prioritisation.py; the policy, not this declaration, is the authority on the set."
+              "description": "Detection class consumed by the prioritisation policy. Values are the DetectionClass policy enum in primitives/prioritisation.py; the policy, not this declaration, is the authority on the set. Supplied by the operator's enrichment; neither source shape carries it."
             },
             {
               "name": "__detection_rule_id__",
               "type": "string",
               "value": "",
-              "description": "Identifier of the detection rule that produced the alert, as carried on the validated payload. One of the four components of the canonical suppression fingerprint."
+              "description": "Identifier of the detection rule that produced the alert. One of the four components of the canonical suppression fingerprint. Supplied by the operator's adapter. The push shape carries it on the payload as detection_rule_id and the adapter passes that value; the pull shape does not carry it, so the adapter resolves the upstream rule through the alert store."
             },
             {
               "name": "__detection_severity__",
               "type": "string",
               "value": "",
-              "description": "Upstream detector severity consumed by the prioritisation policy (DetectionSeverity enum in primitives/prioritisation.py). Deliberately distinct from __priority__ \u2014 the policy output \u2014 so a detector cannot pre-assign its own triage priority."
+              "description": "Upstream detector severity consumed by the prioritisation policy (DetectionSeverity enum in primitives/prioritisation.py). Deliberately distinct from __priority__ \u2014 the policy output \u2014 so a detector cannot pre-assign its own triage priority. Supplied by the operator's enrichment; the push shape's severity_hint is a priority hint and is not this value."
             },
             {
               "name": "__escalation_directive__",
@@ -306,7 +306,7 @@
               "name": "__subject_ref__",
               "type": "string",
               "value": "",
-              "description": "Reference to the subject the detection fired on (principal, mailbox, service account). Fingerprint component; distinct from __asset_ref__ so a rule firing for one user across many hosts and one host across many users produce different keys."
+              "description": "Reference to the subject the detection fired on (principal, mailbox, service account). Fingerprint component; distinct from __asset_ref__ so a rule firing for one user across many hosts and one host across many users produce different keys. Both source shapes carry it. Extracted at the compile target's adapter seam from __alert_payload__.subject_ref."
             },
             {
               "name": "__suppression_observation__",
@@ -454,7 +454,7 @@
         -472
       ],
       "parameters": {
-        "content": "## Alert triage\n`playbook.alert_triage@v1` \u00b7 content v1.1.0 \u00b7 maturity: stable \u00b7 compiled from a CACAO 2.0 playbook by SecOps-NG\n\nSOC alert_triage source playbook. Ingests typed alert payloads from at least two source shapes (push from detection pipeline, pull from a shared alert store), enriches with telemetry context, suppresses already-seen or known-benign hits inside a configurable window, applies a deterministic prioritisation policy (free-text fields may be routed through a DSPy module, the priority decision itself stays in code), and routes the case onto a response branch keyed on the dispositio\u2026\n\n**Regulatory anchors**\n- NIS2 Directive (EU) 2022/2555, Article 21(2)(b) \u2014 incident handling capability\n- DORA Regulation (EU) 2022/2554, Article 17 \u2014 ICT-related incident management process\n\n**Controls:** 3 control reference(s) in the canonical source, mapped under `content/mappings/`.\n\n**Before you run it**\n- Inputs the trigger expects from you: `__alert_id__`, `__alert_source_shape__`, `__raw_payload__`, `__suppression_observation__`, `__suppression_window_seconds__`, `__triaged_at__`\n- Code nodes name the deterministic primitive each step runs; bind them to where your primitives execute, or replace the body:\n  - ingest typed alert payload \u2192 `content.playbooks.alert_triage.primitives.payloads.validate_alert_payload`\n  - enrich with telemetry context \u2192 `content.playbooks.alert_triage.primitives.suppression.evaluate_suppression`\n  - suppress and close \u2192 `content.playbooks.alert_triage.primitives.suppression.canonical_seen_key`\n  - classify and prioritise (deterministic policy) \u2192 `content.playbooks.alert_triage.primitives.prioritisation.prioritise`\n  - response: p1 severe \u2014 page and escalate \u2192 `content.playbooks.alert_triage.primitives.response.escalation_route`\n  - response: p2 high \u2014 queue for primary analyst \u2192 `content.playbooks.alert_triage.primitives.response.notify_on_call`\n  - response: p3 routine \u2014 queue for review \u2192 `content.playbooks.alert_triage.primitives.response.route_to_review_queue`\n  - response: p4 informational \u2014 log and close \u2192 `content.playbooks.alert_triage.primitives.response.log_and_close`\n- This file carries no credentials; connectors and secrets are yours to attach.\n\n**Source** https://github.com/secops-ng/secops-ng-framework/tree/main/content/playbooks/alert_triage\nRegenerate with `python -m tools.compile content/playbooks/alert_triage/playbook.cacao.json --target n8n`; do not hand-edit the compiled file. Apache-2.0.",
+        "content": "## Alert triage\n`playbook.alert_triage@v1` \u00b7 content v1.2.0 \u00b7 maturity: stable \u00b7 compiled from a CACAO 2.0 playbook by SecOps-NG\n\nSOC alert_triage source playbook. Ingests typed alert payloads from at least two source shapes (push from detection pipeline, pull from a shared alert store), enriches with telemetry context, suppresses already-seen or known-benign hits inside a configurable window, applies a deterministic prioritisation policy (free-text fields may be routed through a DSPy module, the priority decision itself stays in code), and routes the case onto a response branch keyed on the dispositio\u2026\n\n**Regulatory anchors**\n- NIS2 Directive (EU) 2022/2555, Article 21(2)(b) \u2014 incident handling capability\n- DORA Regulation (EU) 2022/2554, Article 17 \u2014 ICT-related incident management process\n\n**Controls:** 3 control reference(s) in the canonical source, mapped under `content/mappings/`.\n\n**Before you run it**\n- Inputs the trigger expects from you: `__alert_id__`, `__alert_source_shape__`, `__asset_context__`, `__classification__`, `__correlates_open_case__`, `__detection_class__`, `__detection_rule_id__`, `__detection_severity__`, `__raw_payload__`, `__suppression_observation__`, `__suppression_window_seconds__`, `__triaged_at__`\n- Code nodes name the deterministic primitive each step runs; bind them to where your primitives execute, or replace the body:\n  - ingest typed alert payload \u2192 `content.playbooks.alert_triage.primitives.payloads.validate_alert_payload`\n  - enrich with telemetry context \u2192 `content.playbooks.alert_triage.primitives.suppression.evaluate_suppression`\n  - suppress and close \u2192 `content.playbooks.alert_triage.primitives.suppression.canonical_seen_key`\n  - classify and prioritise (deterministic policy) \u2192 `content.playbooks.alert_triage.primitives.prioritisation.prioritise`\n  - response: p1 severe \u2014 page and escalate \u2192 `content.playbooks.alert_triage.primitives.response.escalation_route`\n  - response: p2 high \u2014 queue for primary analyst \u2192 `content.playbooks.alert_triage.primitives.response.notify_on_call`\n  - response: p3 routine \u2014 queue for review \u2192 `content.playbooks.alert_triage.primitives.response.route_to_review_queue`\n  - response: p4 informational \u2014 log and close \u2192 `content.playbooks.alert_triage.primitives.response.log_and_close`\n- This file carries no credentials; connectors and secrets are yours to attach.\n\n**Source** https://github.com/secops-ng/secops-ng-framework/tree/main/content/playbooks/alert_triage\nRegenerate with `python -m tools.compile content/playbooks/alert_triage/playbook.cacao.json --target n8n`; do not hand-edit the compiled file. Apache-2.0.",
         "height": 652,
         "width": 620,
         "color": 4
@@ -641,7 +641,7 @@
   "meta": {
     "secops_ng": {
       "stable_id": "playbook.alert_triage@v1",
-      "content_version": "1.1.0",
+      "content_version": "1.2.0",
       "maturity": "stable",
       "source_playbook_id": "playbook--a1e47431-0000-4000-8000-000000000000"
     },

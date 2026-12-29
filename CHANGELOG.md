@@ -8,6 +8,19 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **`alert_triage` says where every value it reads comes from.** Eight
+  variables were read by bindings while the playbook declared no source
+  for them. `__subject_ref__` and `__asset_ref__` are now extracted
+  from the validated payload, which carries them on both source shapes.
+  `__detection_rule_id__`, `__classification__`, `__detection_class__`,
+  `__detection_severity__`, `__asset_context__` and
+  `__correlates_open_case__` are declared `external`: the operator's
+  adapter and enrichment supply them, and the descriptions say which
+  shape carries which. The test suite now runs the playbook on exactly
+  its declared inputs, on both shapes. The workflow graph and the
+  bindings are unchanged. The compiled examples change in variable
+  descriptions, the content version (1.1.0 to 1.2.0), and the n8n
+  card's list of inputs the trigger expects, which gains the six.
 - **SecOps-NG data moves into CACAO 2.0 extension slots.** Every
   canonical playbook, and the `_template`, now declares the SecOps-NG
   extension in `extension_definitions` and carries its SecOps-NG payload
@@ -89,8 +102,8 @@ and the project adheres to [Semantic Versioning](https://semver.org/).
   executes a playbook with real inputs and primitives; `alert_triage`
   now runs from its start step to its end on all five paths in the test
   suite. `analyse()` walks every path of every playbook without values
-  and reports reads the playbook does not account for; the 25 it finds
-  on the current catalogue are pinned in
+  and reports reads the playbook does not account for; the ones it
+  finds on the current catalogue are pinned in
   `tests/content/test_reference_runs.py`. No compile target's output
   changes (#1095).
 - **n8n playbook card, name and tags.** Every compiled n8n workflow ends with

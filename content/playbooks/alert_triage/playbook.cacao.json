@@ -12,7 +12,7 @@
   ],
   "created_by": "identity--c0c0c0c0-c0c0-4c0c-8c0c-c0c0c0c0c0c0",
   "created": "2026-06-03T00:00:00Z",
-  "modified": "2026-12-18T00:00:00Z",
+  "modified": "2026-12-29T00:00:00Z",
   "labels": [
     "alert_triage",
     "source-artifact"
@@ -45,43 +45,43 @@
     },
     "__detection_rule_id__": {
       "type": "string",
-      "description": "Identifier of the detection rule that produced the alert, as carried on the validated payload. One of the four components of the canonical suppression fingerprint.",
-      "external": false
+      "description": "Identifier of the detection rule that produced the alert. One of the four components of the canonical suppression fingerprint. Supplied by the operator's adapter. The push shape carries it on the payload as detection_rule_id and the adapter passes that value; the pull shape does not carry it, so the adapter resolves the upstream rule through the alert store.",
+      "external": true
     },
     "__subject_ref__": {
       "type": "string",
-      "description": "Reference to the subject the detection fired on (principal, mailbox, service account). Fingerprint component; distinct from __asset_ref__ so a rule firing for one user across many hosts and one host across many users produce different keys.",
+      "description": "Reference to the subject the detection fired on (principal, mailbox, service account). Fingerprint component; distinct from __asset_ref__ so a rule firing for one user across many hosts and one host across many users produce different keys. Both source shapes carry it. Extracted at the compile target's adapter seam from __alert_payload__.subject_ref.",
       "external": false
     },
     "__asset_ref__": {
       "type": "string",
-      "description": "Reference into the operator's asset inventory for the affected asset. Fingerprint component.",
+      "description": "Reference into the operator's asset inventory for the affected asset. Fingerprint component. Both source shapes carry it. Extracted at the compile target's adapter seam from __alert_payload__.asset_ref.",
       "external": false
     },
     "__classification__": {
       "type": "string",
-      "description": "Detection classification carried on the validated payload (rule taxonomy label, e.g. credential_access). Fingerprint component; suppression must not collapse different classifications that share a rule id.",
-      "external": false
+      "description": "Detection classification (rule taxonomy label, e.g. credential_access). Fingerprint component; suppression must not collapse different classifications that share a rule id. Supplied by the operator's adapter. The pull shape carries it on the payload as classification and the adapter passes that value; the push shape does not carry it, so the adapter maps the detection rule to its taxonomy label.",
+      "external": true
     },
     "__detection_class__": {
       "type": "string",
-      "description": "Detection class consumed by the prioritisation policy. Values are the DetectionClass policy enum in primitives/prioritisation.py; the policy, not this declaration, is the authority on the set.",
-      "external": false
+      "description": "Detection class consumed by the prioritisation policy. Values are the DetectionClass policy enum in primitives/prioritisation.py; the policy, not this declaration, is the authority on the set. Supplied by the operator's enrichment; neither source shape carries it.",
+      "external": true
     },
     "__detection_severity__": {
       "type": "string",
-      "description": "Upstream detector severity consumed by the prioritisation policy (DetectionSeverity enum in primitives/prioritisation.py). Deliberately distinct from __priority__ — the policy output — so a detector cannot pre-assign its own triage priority.",
-      "external": false
+      "description": "Upstream detector severity consumed by the prioritisation policy (DetectionSeverity enum in primitives/prioritisation.py). Deliberately distinct from __priority__ — the policy output — so a detector cannot pre-assign its own triage priority. Supplied by the operator's enrichment; the push shape's severity_hint is a priority hint and is not this value.",
+      "external": true
     },
     "__asset_context__": {
       "type": "dictionary",
-      "description": "Business context for the affected asset as read from the operator's inventory at enrichment: asset_criticality, regulated_data, internet_exposed (the AssetContext model in primitives/prioritisation.py). The response-step bindings read its fields dotted (__asset_context__.asset_criticality).",
-      "external": false
+      "description": "Business context for the affected asset as read from the operator's inventory at enrichment: asset_criticality, regulated_data, internet_exposed. Supplied by the operator's enrichment as the AssetContext model in primitives/prioritisation.py; the prioritisation policy refuses a plain mapping. The response-step bindings read its fields dotted (__asset_context__.asset_criticality).",
+      "external": true
     },
     "__correlates_open_case__": {
       "type": "boolean",
-      "description": "True when enrichment found an open case sharing the suppression fingerprint, which lifts the prioritisation floor. Defaults to false in the policy when unset.",
-      "external": false
+      "description": "True when the operator's enrichment found an open case sharing the suppression fingerprint, which lifts the prioritisation floor; false when it found none. Supplied on every run: the prioritisation binding always passes it.",
+      "external": true
     },
     "__alert_payload__": {
       "type": "dictionary",
@@ -472,7 +472,7 @@
   "playbook_extensions": {
     "extension-definition--4f4cc5db-ab05-5939-b7af-58a7082d081a": {
       "stable_id": "playbook.alert_triage@v1",
-      "content_version": "1.1.0",
+      "content_version": "1.2.0",
       "maturity": "stable",
       "compile_targets": [
         "n8n",

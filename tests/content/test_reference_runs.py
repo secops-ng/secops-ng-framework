@@ -63,14 +63,6 @@ BOUND = sorted(
 KNOWN_PATH_FINDINGS = {
     # Read by bindings, but not external, written by no step, declared as
     # an output by no step, and described with no seam source.
-    ("alert_triage", "never_produced", "__asset_context__"),
-    ("alert_triage", "never_produced", "__asset_ref__"),
-    ("alert_triage", "never_produced", "__classification__"),
-    ("alert_triage", "never_produced", "__correlates_open_case__"),
-    ("alert_triage", "never_produced", "__detection_class__"),
-    ("alert_triage", "never_produced", "__detection_rule_id__"),
-    ("alert_triage", "never_produced", "__detection_severity__"),
-    ("alert_triage", "never_produced", "__subject_ref__"),
     ("codebase_vuln_management", "never_produced", "__captured_at__"),
     ("codebase_vuln_management", "never_produced", "__finding__"),
     ("codebase_vuln_management", "never_produced", "__finding_severity__"),
@@ -196,27 +188,36 @@ _ALERT = {
     "classification": "credential_access",
 }
 _NOW = "2026-06-01T12:00:00+00:00"
+_PRIOR = {"case_ref": "case-41", "first_seen_at": "2026-06-01T11:30:00+00:00"}
 
 
-def _alert_triage_inputs(
-    *,
-    prior_case: dict[str, str] | None = None,
-    detection_class: str = "anomaly",
-    detection_severity: str = "medium",
+def _raw_payload(source_shape: str) -> dict[str, str]:
+    """An alert as it arrives. Each shape carries three of the four fields."""
+    common = {
+        "alert_id": "alert-1",
+        "received_at": _NOW,
+        "source_shape": source_shape,
+        "subject_ref": _ALERT["subject_ref"],
+        "asset_ref": _ALERT["asset_ref"],
+    }
+    if source_shape == "push_detection_pipeline":
+        return {**common, "detection_rule_id": _ALERT["detection_rule_id"]}
+    return {**common, "store_ref": "store:alerts/1", "classification": _ALERT["classification"]}
+
+
+def _suppression_inputs(
+    *, source_shape: str = "push_detection_pipeline", prior_case: dict[str, str] | None = None
 ) -> dict[str, Any]:
-    from content.playbooks.alert_triage.primitives.prioritisation import AssetContext
+    """Everything the playbook needs up to the suppression decision."""
     from content.playbooks.alert_triage.primitives.suppression import canonical_seen_key
 
     return {
-        "__raw_payload__": {
-            "alert_id": "alert-1",
-            "received_at": _NOW,
-            "source_shape": "push_detection_pipeline",
-            "detection_rule_id": _ALERT["detection_rule_id"],
-            "subject_ref": _ALERT["subject_ref"],
-            "asset_ref": _ALERT["asset_ref"],
-        },
-        "__alert_source_shape__": "push_detection_pipeline",
+        "__raw_payload__": _raw_payload(source_shape),
+        "__alert_source_shape__": source_shape,
+        # Supplied by the adapter on both shapes; the payload carries one
+        # of the two, depending on the shape.
+        "__detection_rule_id__": _ALERT["detection_rule_id"],
+        "__classification__": _ALERT["classification"],
         "__suppression_observation__": {
             "seen_key": canonical_seen_key(**_ALERT),
             "prior_case": prior_case,
@@ -224,11 +225,20 @@ def _alert_triage_inputs(
         },
         "__suppression_window_seconds__": 3600,
         "__triaged_at__": _NOW,
-        # The eight variables below are the alert_triage rows of
-        # KNOWN_PATH_FINDINGS: the playbook reads them and does not say
-        # where they come from. They are supplied here so the run can show
-        # the rest of the playbook works.
-        **{f"__{name}__": value for name, value in _ALERT.items()},
+    }
+
+
+def _alert_triage_inputs(
+    *,
+    source_shape: str = "push_detection_pipeline",
+    detection_class: str = "anomaly",
+    detection_severity: str = "medium",
+) -> dict[str, Any]:
+    """Everything a prioritised alert needs: suppression plus enrichment."""
+    from content.playbooks.alert_triage.primitives.prioritisation import AssetContext
+
+    return {
+        **_suppression_inputs(source_shape=source_shape),
         "__asset_context__": AssetContext(
             asset_criticality="low", internet_exposed=False, regulated_data=False
         ),
@@ -241,9 +251,22 @@ def _alert_triage_inputs(
 _INGEST = ("triage-start", "ingest typed alert payload", "enrich with telemetry context")
 
 
+def test_alert_triage_needs_only_what_it_declares_external() -> None:
+    """The fixtures supply exactly what each path needs, and nothing else."""
+    playbook = PLAYBOOKS["alert_triage"]
+    reports = analyse(playbook)
+    assert not [finding for report in reports for finding in report.findings]
+    for report in reports:
+        suppressed = report.branches == ("true",)
+        inputs = _suppression_inputs() if suppressed else _alert_triage_inputs()
+        assert set(inputs) == report.needs, report.branches
+        assert all(playbook.playbook_variables[name].external for name in inputs)
+
+
 def test_alert_triage_suppresses_an_alert_seen_inside_the_window() -> None:
-    prior = {"case_ref": "case-41", "first_seen_at": "2026-06-01T11:30:00+00:00"}
-    result = run(PLAYBOOKS["alert_triage"], _alert_triage_inputs(prior_case=prior))
+    # A suppressed alert is closed before enrichment, so the run is given
+    # no asset context, detection class or severity.
+    result = run(PLAYBOOKS["alert_triage"], _suppression_inputs(prior_case=_PRIOR))
     assert result.completed, result.stop
     assert result.step_names() == (
         *_INGEST, "already-seen or known-benign?", "suppress and close", "triage-end",
@@ -296,7 +319,34 @@ def test_alert_triage_reaches_each_priority_branch(
     # __priority__ is not written by a binding. It is extracted from the
     # verdict at the seam, which is what the switch routes on.
     assert result.variables["__priority__"] == priority
+    # The subject and the asset are extracted from the validated payload.
+    assert result.variables["__subject_ref__"] == _ALERT["subject_ref"]
+    assert result.variables["__asset_ref__"] == _ALERT["asset_ref"]
     assert type(result.variables[wrote]).__name__ == result_type
+
+
+def test_alert_triage_runs_on_the_pull_shape_too() -> None:
+    """The pull shape carries a classification and no rule id."""
+    playbook = PLAYBOOKS["alert_triage"]
+    suppressed = run(
+        playbook, _suppression_inputs(source_shape="pull_alert_store", prior_case=_PRIOR)
+    )
+    assert suppressed.completed, suppressed.stop
+    assert suppressed.variables["__benign_or_seen__"] is True
+
+    routed = run(playbook, _alert_triage_inputs(source_shape="pull_alert_store"))
+    assert routed.completed, routed.stop
+    assert routed.variables["__priority__"] == "p3_routine"
+    assert type(routed.variables["__alert_payload__"]).__name__ == "PullAlertStorePayload"
+
+
+def test_alert_triage_stops_when_enrichment_is_missing() -> None:
+    """An alert that is not suppressed cannot be prioritised without it."""
+    result = run(PLAYBOOKS["alert_triage"], _suppression_inputs())
+    assert not result.completed
+    assert (result.stop.step_name, result.stop.code) == (
+        "classify and prioritise (deterministic policy)", "unset_variable",
+    )
 
 
 def test_alert_triage_run_follows_a_path_the_analysis_enumerates() -> None:

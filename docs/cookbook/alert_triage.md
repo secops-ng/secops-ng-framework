@@ -77,6 +77,32 @@ inputs the operator wires), which is emitter-standard across every
 bound playbook — span + AuditTrail mirror prologue first, so the seam
 is identifiable at a glance.
 
+### What a run is given, and what the playbook derives
+
+Every value a binding reads is either supplied to the run or produced
+inside it. The declarations say which, and the test suite runs the
+playbook on exactly these inputs
+(`tests/content/test_reference_runs.py`).
+
+| Variable | Source |
+|---|---|
+| `__raw_payload__`, `__alert_source_shape__` | Supplied: the alert as received, and which of the two shapes it is. |
+| `__detection_rule_id__` | Supplied by the adapter. The push shape carries it on the payload; for the pull shape the adapter resolves the upstream rule through the alert store. |
+| `__classification__` | Supplied by the adapter. The pull shape carries it on the payload; for the push shape the adapter maps the detection rule to its taxonomy label. |
+| `__suppression_observation__`, `__suppression_window_seconds__`, `__triaged_at__` | Supplied: the seen-store observation, the window, and the instant of triage. |
+| `__detection_class__`, `__detection_severity__`, `__asset_context__`, `__correlates_open_case__` | Supplied by the operator's enrichment. Not read on the suppress branch, so a suppressed alert needs none of them. |
+| `__alert_payload__` | Produced by the ingest step. |
+| `__subject_ref__`, `__asset_ref__` | Extracted from `__alert_payload__`. Both shapes carry them. |
+| `__benign_or_seen__`, `__priority_verdict__`, the four directives | Produced by the bound steps. |
+| `__priority__` | Extracted from `__priority_verdict__`. |
+
+Two limits to know about. On the shape that carries it, the rule id or
+classification reaches the run twice, once on the payload and once as
+its own variable, and nothing checks that the two agree. And
+`__asset_context__` must be the `AssetContext` model: the prioritisation
+policy refuses a plain mapping, which a target that can only carry JSON
+has to build at its adapter.
+
 ## 3. Deterministic primitives — the contract
 
 The priority bands, the suppression-window length, the canonical
