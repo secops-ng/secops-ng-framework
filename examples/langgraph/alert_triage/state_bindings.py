@@ -40,16 +40,16 @@ class PlaybookAlertTriageV1State(TypedDict, total=False):
     # One of: push_detection_pipeline, pull_alert_store. Used to select the normalization path in the ingest step.
     alert_source_shape: str
     # playbook_variable: __asset_context__
-    # Business context for the affected asset as read from the operator's inventory at enrichment: asset_criticality, regulated_data, internet_exposed (the AssetContext model in primitives/prioritisation.py). The response-step bindings read its fields dotted (__asset_context__.asset_criticality).
+    # Business context for the affected asset as read from the operator's inventory at enrichment: asset_criticality, regulated_data, internet_exposed. Supplied by the operator's enrichment as the AssetContext model in primitives/prioritisation.py; the prioritisation policy refuses a plain mapping. The response-step bindings read its fields dotted (__asset_context__.asset_criticality).
     asset_context: dict[str, object]
     # playbook_variable: __asset_ref__
-    # Reference into the operator's asset inventory for the affected asset. Fingerprint component.
+    # Reference into the operator's asset inventory for the affected asset. Fingerprint component. Both source shapes carry it. Extracted at the compile target's adapter seam from __alert_payload__.asset_ref.
     asset_ref: str
     # playbook_variable: __benign_or_seen__
     # Set by the suppression check: true when the alert matches a known- benign rule or an already-seen case fingerprint inside the configured suppression window.
     benign_or_seen: bool
     # playbook_variable: __classification__
-    # Detection classification carried on the validated payload (rule taxonomy label, e.g. credential_access). Fingerprint component; suppression must not collapse different classifications that share a rule id.
+    # Detection classification (rule taxonomy label, e.g. credential_access). Fingerprint component; suppression must not collapse different classifications that share a rule id. Supplied by the operator's adapter. The pull shape carries it on the payload as classification and the adapter passes that value; the push shape does not carry it, so the adapter maps the detection rule to its taxonomy label.
     classification: str
     # playbook_variable: __close_record_key__
     # The canonical suppression fingerprint computed at suppress-and-close and stamped on the closure record, so a later alert with this fingerprint is attributable to this closure.
@@ -58,16 +58,16 @@ class PlaybookAlertTriageV1State(TypedDict, total=False):
     # Closure record (ClosureRecord) for the p4 branch: the logged informational close, keyed for later suppression attribution.
     closure_record: dict[str, object]
     # playbook_variable: __correlates_open_case__
-    # True when enrichment found an open case sharing the suppression fingerprint, which lifts the prioritisation floor. Defaults to false in the policy when unset.
+    # True when the operator's enrichment found an open case sharing the suppression fingerprint, which lifts the prioritisation floor; false when it found none. Supplied on every run: the prioritisation binding always passes it.
     correlates_open_case: bool
     # playbook_variable: __detection_class__
-    # Detection class consumed by the prioritisation policy. Values are the DetectionClass policy enum in primitives/prioritisation.py; the policy, not this declaration, is the authority on the set.
+    # Detection class consumed by the prioritisation policy. Values are the DetectionClass policy enum in primitives/prioritisation.py; the policy, not this declaration, is the authority on the set. Supplied by the operator's enrichment; neither source shape carries it.
     detection_class: str
     # playbook_variable: __detection_rule_id__
-    # Identifier of the detection rule that produced the alert, as carried on the validated payload. One of the four components of the canonical suppression fingerprint.
+    # Identifier of the detection rule that produced the alert. One of the four components of the canonical suppression fingerprint. Supplied by the operator's adapter. The push shape carries it on the payload as detection_rule_id and the adapter passes that value; the pull shape does not carry it, so the adapter resolves the upstream rule through the alert store.
     detection_rule_id: str
     # playbook_variable: __detection_severity__
-    # Upstream detector severity consumed by the prioritisation policy (DetectionSeverity enum in primitives/prioritisation.py). Deliberately distinct from __priority__ — the policy output — so a detector cannot pre-assign its own triage priority.
+    # Upstream detector severity consumed by the prioritisation policy (DetectionSeverity enum in primitives/prioritisation.py). Deliberately distinct from __priority__ — the policy output — so a detector cannot pre-assign its own triage priority. Supplied by the operator's enrichment; the push shape's severity_hint is a priority hint and is not this value.
     detection_severity: str
     # playbook_variable: __escalation_directive__
     # Escalation directive (EscalationDirective) for the p1 branch: who to page, with what context.
@@ -88,7 +88,7 @@ class PlaybookAlertTriageV1State(TypedDict, total=False):
     # Review-queue directive (ReviewQueueDirective) for the p3 branch.
     review_queue_directive: dict[str, object]
     # playbook_variable: __subject_ref__
-    # Reference to the subject the detection fired on (principal, mailbox, service account). Fingerprint component; distinct from __asset_ref__ so a rule firing for one user across many hosts and one host across many users produce different keys.
+    # Reference to the subject the detection fired on (principal, mailbox, service account). Fingerprint component; distinct from __asset_ref__ so a rule firing for one user across many hosts and one host across many users produce different keys. Both source shapes carry it. Extracted at the compile target's adapter seam from __alert_payload__.subject_ref.
     subject_ref: str
     # playbook_variable: __suppression_observation__
     # The operator's seen-store observation for this alert's canonical suppression fingerprint: {seen_key, prior_case: null | {case_ref, first_seen_at}, known_benign_rule_ref: null | string}. The operator derives seen_key with canonical_seen_key; the enrich step rejects an observation read for any other key.
